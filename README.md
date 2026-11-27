@@ -47,9 +47,7 @@ $ anvil
 
 ### Deploy
 
-```shell
-$ forge script script/Counter.s.sol:CounterScript --rpc-url <your_rpc_url> --private-key <your_private_key>
-```
+See [Deployment](#deployment) below for Keel-specific environment variables and commands.
 
 ### Cast
 
@@ -100,4 +98,137 @@ the last change, so the interface can show both strategy state and performance.
 forge test
 forge coverage --report summary
 ```
+
+## Deployment
+
+`script/Deploy.s.sol:Deploy` deploys in this order:
+
+1. Load and validate environment configuration (deploying only explicitly requested mocks).
+2. Mine/deploy `GuardHook` with fixed permissions
+   `AFTER_INITIALIZE | BEFORE_ADD_LIQUIDITY | AFTER_SWAP` (`0x1840`).
+3. Initialize the v4 pool via `PoolManager.initialize`.
+4. Deploy `Vault`.
+5. Call `GuardHook.setVault(vault)` once from the deployer and verify the link.
+
+No mocks or `PoolManager` are deployed unless their `DEPLOY_*` flag is explicitly `true`.
+
+### Deploy environment
+
+| Variable | Required / default | Notes |
+| --- | --- | --- |
+| `EXPECTED_CHAIN_ID` | Recommended | Script warns if unset; must match the RPC chain. |
+| `CURATOR` | Required | Curator address for the `Vault`. |
+| `DEPLOYER` | `msg.sender` | Must match the broadcast signer. |
+| `HOOK_SALT` | Mined if unset | Record the mined salt from logs and set it for reproducible addresses. |
+| `VAULT` | Unset | Set to reuse/verify an existing `Vault` instead of deploying a new one. |
+| `POOL_MANAGER` | Required unless `DEPLOY_POOL_MANAGER=true` | Deployed `PoolManager` is local/test only. |
+| `POOL_MANAGER_OWNER` | `DEPLOYER` | Used only when deploying a `PoolManager`. |
+| `TOKEN0`, `TOKEN1` | Required unless `DEPLOY_MOCK_TOKENS=true` | `TOKEN0` must be numerically lower than `TOKEN1`. |
+| `DEC0`, `DEC1` | Required with real tokens; `18` with mocks | Token decimals, <= 36. |
+| `TOKEN0_NAME`, `TOKEN0_SYMBOL`, `TOKEN1_NAME`, `TOKEN1_SYMBOL` | `Mock Token 0`/`MT0`, `Mock Token 1`/`MT1` | Mock token metadata only. |
+| `ORACLE` | Required unless `DEPLOY_MOCK_ORACLE=true` | Mock oracle is local/test only. |
+| `INITIAL_PRICE_X18` | `1e18` | Price used for the mock oracle and default sqrt price. |
+| `SQRT_PRICE_X96` | Derived from `INITIAL_PRICE_X18` | Overrides the initial pool sqrt price. |
+| `DEPLOY_POOL_MANAGER`, `DEPLOY_MOCK_TOKENS`, `DEPLOY_MOCK_ORACLE` | `false` | Explicit opt-ins for local/test deployments. |
+| `POOL_FEE` | `3000` | Static `uint24` pool fee. |
+| `TICK_SPACING` | `60` | Positive `int24`; `RANGE_WIDTH_TICKS` must be a multiple of `2 * TICK_SPACING`. |
+| `VAULT_NAME`, `VAULT_SYMBOL` | `Keel Vault`, `KEEL` | Vault ERC20 metadata. |
+| `VAULT_MAX_ORACLE_AGE` | `HEALTH_MAX_ORACLE_AGE` | Max oracle age checked by the Vault. |
+| `RANGE_WIDTH_TICKS` | `2400` | Nonzero multiple of `2 * TICK_SPACING`. |
+| `VAULT_TIMELOCK` | `172800` | Curator timelock in seconds. |
+| `RULE_BASED_DEPOSITS_ENABLED` | `true` | Vault deposit-rule flag. |
+| `REBALANCE_MIN_INTERVAL_BLOCKS` | `10` | Min blocks between rebalances. |
+| `REBALANCE_MAX_MOVE_TICKS` | `1500` | Max rebalance move. |
+| `REBALANCE_CREDIT_BPS` | `500` | Rebalance credit in basis points. |
+| `REBALANCE_CREDIT_CAP0`, `REBALANCE_CREDIT_CAP1` | `type(uint128).max` | Per-token rebalance credit caps. |
+| `EPOCH_INTERVAL` | `86400` | Epoch duration in seconds. |
+| `HEALTH_MAX_ORACLE_AGE` | `3600` | Hook health max oracle age. |
+| `HEALTH_MAX_DEVIATION_BPS` | `50` | Hook health max oracle/pool deviation. |
+| `HEALTH_MAX_JUMP_TICKS` | `60` | Hook health max tick jump. |
+| `HEALTH_NO_REBALANCE_BLOCKS` | `100` | Blocks without rebalance accepted by health checks. |
+| `HEALTH_HEALTHY_BLOCKS_TO_STEP_UP` | `3` | Consecutive healthy blocks before step-up. |
+| `HEALTH_STEP_UP_COOLDOWN` | `600` | Step-up cooldown. |
+| `HEALTH_EDGE_MARGIN_BPS` | `1000` | Must be <= 5000. |
+| `HEALTH_MAX_DRAWDOWN_BPS` | `500` | Drawdown step-down threshold. |
+
+Dry-run locally before broadcasting:
+
+```shell
+EXPECTED_CHAIN_ID=31337 \
+DEPLOY_POOL_MANAGER=true \
+DEPLOY_MOCK_TOKENS=true \
+DEPLOY_MOCK_ORACLE=true \
+CURATOR=0x70997970C51812dc3A010C7d01b50e0d17dc79C8 \
+forge script script/Deploy.s.sol:Deploy --rpc-url http://127.0.0.1:8545 -vv
+```
+
+Add `--broadcast --private-key <local-private-key>` to execute it against Anvil. For a real network, set the production values instead of the `DEPLOY_*` flags:
+
+```shell
+EXPECTED_CHAIN_ID=<chain-id> \
+POOL_MANAGER=0x... \
+TOKEN0=0x... TOKEN1=0x... DEC0=<dec0> DEC1=<dec1> \
+ORACLE=0x... \
+CURATOR=0x... \
+forge script script/Deploy.s.sol:Deploy \
+  --rpc-url "$RPC_URL" --private-key "$PRIVATE_KEY" --broadcast -vvvv
+```
+
+Record the `GuardHook`, `Vault`, `PoolId`, and mined `HOOK_SALT` from the logs.
+
+### Configure/verify
+
+`script/ConfigurePool.s.sol:ConfigurePool` verifies an existing deployment, performs the one-time
+vault link if it has not happened yet, and can optionally push a price to a mock oracle for demos.
+
+| Variable | Required / default | Notes |
+| --- | --- | --- |
+| `HOOK` | Required | Deployed `GuardHook` address. |
+| `VAULT` | Required only if hook is unlinked | Otherwise read from `hook.vault()`. |
+| `EXPECTED_CHAIN_ID` | Recommended | Checked against the RPC chain. |
+| `SET_MOCK_ORACLE_PRICE` | `false` | Requires `ORACLE_PRICE_X18`; oracle must be a mock owned by the signer. |
+| `RUN_EVALUATE` | `false` | Calls `GuardHook.evaluate()` once. |
+
+```shell
+HOOK=0x... VAULT=0x... \
+forge script script/ConfigurePool.s.sol:ConfigurePool \
+  --rpc-url "$RPC_URL" --private-key "$PRIVATE_KEY" --broadcast -vv
+```
+
+### Make targets
+
+The `Makefile` wraps the scripts for Base, Sepolia and Unichain. It reads `.env` if present and
+checks required variables before invoking Forge.
+
+| Target | Chain | Action |
+| --- | --- | --- |
+| `make dry-run-base` / `make deploy-base` / `make configure-base` | Base (`8453`) | Simulate / broadcast `Deploy` / run `ConfigurePool` |
+| `make dry-run-sepolia` / `make deploy-sepolia` / `make configure-sepolia` | Ethereum Sepolia (`11155111`) | Same |
+| `make dry-run-unichain` / `make deploy-unichain` / `make configure-unichain` | Unichain (`130`) | Same |
+
+Set per-network RPC URLs and the signer in `.env` (or the shell):
+
+```shell
+BASE_RPC_URL=...
+SEPOLIA_RPC_URL=...
+UNICHAIN_RPC_URL=...
+PRIVATE_KEY=...
+CURATOR=0x...
+# plus POOL_MANAGER, TOKEN0/1, DEC0/1, ORACLE (or explicit DEPLOY_* mock flags)
+```
+
+```shell
+make dry-run-sepolia
+make deploy-sepolia
+make configure-sepolia HOOK=0x... VAULT=0x...
+```
+
+### Deployment file
+
+`Deploy.s.sol` writes all deployed addresses and key parameters to
+`deployments/deployment-<chain>.txt`, creating the `deployments/` folder if needed. The file
+includes the chain id, deployer, curator, `PoolManager`, tokens, oracle, `GuardHook`, mined salt,
+pool id, `Vault`, fee, tick spacing and initial sqrt price. Override the path with
+`DEPLOYMENT_FILE=/path/to/file.txt`; `foundry.toml` grants read-write access to `./deployments`,
+so an alternative location needs a matching `fs_permissions` entry.
 
