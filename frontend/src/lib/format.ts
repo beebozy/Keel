@@ -15,9 +15,17 @@ export function formatAmount(
   const formatted = formatUnits(value, decimals);
   const number = Number(formatted);
   if (!Number.isFinite(number)) return formatted;
-  return new Intl.NumberFormat('en-US', {
+  const rounded = new Intl.NumberFormat('en-US', {
     maximumFractionDigits,
   }).format(number);
+  // Small share amounts can round to zero at the default precision. Show their
+  // significant digits instead of hiding a real balance behind "0".
+  if (number !== 0 && rounded === '0') {
+    return new Intl.NumberFormat('en-US', {
+      maximumSignificantDigits: 6,
+    }).format(number);
+  }
+  return rounded;
 }
 
 export function formatInteger(value: bigint | number | undefined): string {

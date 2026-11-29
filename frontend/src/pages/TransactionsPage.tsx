@@ -292,8 +292,9 @@ export function TransactionsPage({ deployment }: Props) {
             </button>
           </div>
           <p className="txHelp">
-            Estimates mirror the proportional share math and favour existing holders. Actual shares are
-            determined by the contract and shown by the `Deposited` event.
+            Shares are minted from the limiting side of your contribution relative to current holdings.
+            Any excess of the other token accrues to existing holders. Actual shares are determined by
+            the contract and shown by the `Deposited` event.
           </p>
           {insufficientBalance ? (
             <p className="txStatus error">

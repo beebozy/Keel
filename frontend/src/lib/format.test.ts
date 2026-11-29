@@ -15,6 +15,7 @@ import {
 describe('formatters', () => {
   it('formats token amounts and integers', () => {
     expect(formatAmount(1_250_000n, 6, 2)).toBe('1.25');
+    expect(formatAmount(21_469_197_511n, 18, 6)).toBe('0.0000000214692');
     expect(formatAmount(undefined, 18)).toBe('—');
     expect(formatInteger(1_234_567n)).toBe('1,234,567');
     expect(shortAddress('0x1234567890abcdef1234567890abcdef12345678', 4)).toBe('0x1234…5678');

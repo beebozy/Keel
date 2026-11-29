@@ -1,8 +1,11 @@
+import { useAccount } from 'wagmi';
+
 import { EmptyState } from '../components/EmptyState';
 import { Metric } from '../components/Metric';
 import { ModeBadge } from '../components/ModeBadge';
 import type { Deployment } from '../config/deployments';
 import { useKeelReads } from '../hooks/useKeelReads';
+import { useTokenAccountState } from '../hooks/useTokenAccountState';
 import {
   bytes32Label,
   formatAmount,
@@ -14,6 +17,8 @@ type Props = { deployment: Deployment };
 
 export function OverviewPage({ deployment }: Props) {
   const reads = useKeelReads(deployment);
+  const { address } = useAccount();
+  const tokens = useTokenAccountState(deployment);
   const label = reads.describe.data;
   const validation = reads.validatedOraclePrice.data;
   const reason = validation?.[1] ?? reads.oracleReason.data;
@@ -86,6 +91,12 @@ export function OverviewPage({ deployment }: Props) {
           value={formatAmount(reads.totalSupply.data, 18, 4)}
           hint="Vault shares"
           status="live"
+        />
+        <Metric
+          label="Your KEEL shares"
+          value={formatAmount(tokens.shares.data, 18, 6)}
+          hint={address ? 'Connected wallet balance' : 'Connect a wallet to view'}
+          status={address ? 'live' : 'unavailable'}
         />
       </section>
 
