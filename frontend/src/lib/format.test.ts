@@ -38,6 +38,7 @@ describe('formatters', () => {
   it('maps known transaction errors to plain language', () => {
     expect(describeTransactionError({ shortMessage: 'execution reverted: NotCurator()' })).toContain('restricted');
     expect(describeTransactionError({ shortMessage: 'execution reverted: EpochTooSoon()' })).toContain('interval');
+    expect(describeTransactionError({ shortMessage: 'ERC20: subtraction underflow' })).toContain('balance or allowance');
     expect(describeTransactionError({ message: 'User rejected the request.' })).toContain('rejected');
   });
 });

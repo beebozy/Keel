@@ -13,6 +13,7 @@ import {
   formatAmount,
   parseAmount,
 } from '../lib/format';
+import { transactionHashFromError, waitForSuccess } from '../lib/transaction';
 
 type Props = { deployment: Deployment };
 
@@ -60,13 +61,30 @@ export function TransactionsPage({ deployment }: Props) {
     ? applySlippage(depositEstimate.shares, validSlippage ? slippageBps : undefined)
     : undefined;
   const withdrawEstimate = estimateWithdraw(withdrawShares, holdings0, holdings1, supply);
+  const insufficientBalance0 =
+    depositEstimate !== undefined &&
+    tokens.balance0.data !== undefined &&
+    depositEstimate.contributed0 > tokens.balance0.data;
+  const insufficientBalance1 =
+    depositEstimate !== undefined &&
+    tokens.balance1.data !== undefined &&
+    depositEstimate.contributed1 > tokens.balance1.data;
+  const insufficientBalance = insufficientBalance0 || insufficientBalance1;
 
   async function wait(hash: `0x${string}`) {
     if (!publicClient) throw new Error('RPC client unavailable.');
-    await publicClient.waitForTransactionReceipt({ hash });
-    setTx({ phase: 'waiting', message: 'Transaction confirmed. Refreshing state…', hash });
+    setTx({ phase: 'waiting', message: 'Waiting for confirmation…', hash });
+    await waitForSuccess(publicClient, hash);
     reads.refetchAll();
     tokens.refetchAll();
+  }
+
+  function fail(error: unknown) {
+    setTx({
+      phase: 'error',
+      message: describeTransactionError(error),
+      hash: transactionHashFromError(error),
+    });
   }
 
   async function approveIfNeeded(token: Address, allowance: bigint | undefined, amount: bigint, symbol: string) {
@@ -95,6 +113,13 @@ export function TransactionsPage({ deployment }: Props) {
       setTx({ phase: 'error', message: 'Enter valid amounts. First-deposit estimates are not available in the UI.' });
       return;
     }
+    if (insufficientBalance) {
+      setTx({
+        phase: 'error',
+        message: `Insufficient ${deployment.token0.symbol}/${deployment.token1.symbol} balance for the estimated contribution. Mint test tokens first.`,
+      });
+      return;
+    }
 
     try {
       await approveIfNeeded(
@@ -120,7 +145,7 @@ export function TransactionsPage({ deployment }: Props) {
       await wait(hash);
       setTx({ phase: 'done', message: 'Deposit confirmed.', hash });
     } catch (error) {
-      setTx({ phase: 'error', message: describeTransactionError(error) });
+      fail(error);
     }
   }
 
@@ -142,7 +167,7 @@ export function TransactionsPage({ deployment }: Props) {
       await wait(hash);
       setTx({ phase: 'done', message: 'Withdrawal confirmed. Tokens were returned in kind.', hash });
     } catch (error) {
-      setTx({ phase: 'error', message: describeTransactionError(error) });
+      fail(error);
     }
   }
 
@@ -166,7 +191,7 @@ export function TransactionsPage({ deployment }: Props) {
       await wait(hash);
       setTx({ phase: 'done', message: `${action} confirmed.`, hash });
     } catch (error) {
-      setTx({ phase: 'error', message: describeTransactionError(error) });
+      fail(error);
     }
   }
 
@@ -260,7 +285,7 @@ export function TransactionsPage({ deployment }: Props) {
             <button
               type="button"
               className="buttonPrimary"
-              disabled={!address || !correctChain || busy || minShares === undefined}
+              disabled={!address || !correctChain || busy || minShares === undefined || insufficientBalance}
               onClick={() => void onDeposit()}
             >
               Approve and deposit
@@ -270,6 +295,12 @@ export function TransactionsPage({ deployment }: Props) {
             Estimates mirror the proportional share math and favour existing holders. Actual shares are
             determined by the contract and shown by the `Deposited` event.
           </p>
+          {insufficientBalance ? (
+            <p className="txStatus error">
+              Your connected wallet does not hold enough {deployment.token0.symbol} or {deployment.token1.symbol}
+              {' '}for this contribution. Faucet-mint to the connected address, then retry.
+            </p>
+          ) : null}
         </section>
 
         <section className="txForm">

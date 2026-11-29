@@ -100,6 +100,7 @@ export function describeTransactionError(error: unknown): string {
   if (/InvalidModeTransition/i.test(raw)) return 'The target mode must be more restrictive than the current mode.';
   if (/UnwindNotAllowed/i.test(raw)) return 'Unwind is only available in EXIT mode or to the curator.';
   if (/InsufficientAllowance/i.test(raw)) return 'Token allowance is too low. Approve the vault first.';
+  if (/subtraction underflow/i.test(raw)) return 'Token balance or allowance was too low; the transfer could not be made.';
   if (/InsufficientBalance/i.test(raw)) return 'Your token balance is too low.';
   if (/User rejected/i.test(raw)) return 'Transaction rejected in wallet.';
 

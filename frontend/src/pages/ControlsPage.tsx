@@ -6,6 +6,7 @@ import type { Deployment } from '../config/deployments';
 import { guardHookWriteAbi, mockOracleAbi, vaultWriteAbi } from '../data/writeAbis';
 import { useKeelReads } from '../hooks/useKeelReads';
 import { describeTransactionError, formatAmount, modeLabel, parseAmount, shortAddress } from '../lib/format';
+import { transactionHashFromError, waitForSuccess } from '../lib/transaction';
 
 type Props = { deployment: Deployment };
 
@@ -63,7 +64,7 @@ export function ControlsPage({ deployment }: Props) {
   async function confirm(hash: `0x${string}`, message: string) {
     if (!publicClient) throw new Error('RPC client unavailable.');
     setTx({ phase: 'waiting', message: 'Transaction submitted. Waiting for confirmation…', hash });
-    await publicClient.waitForTransactionReceipt({ hash });
+    await waitForSuccess(publicClient, hash);
     reads.refetchAll();
     if (deployment.oracleKind === 'mock') void ownerRead.refetch();
     setTx({ phase: 'done', message, hash });
@@ -75,7 +76,11 @@ export function ControlsPage({ deployment }: Props) {
       const hash = await send();
       await confirm(hash, message);
     } catch (error) {
-      setTx({ phase: 'error', message: describeTransactionError(error) });
+      setTx({
+        phase: 'error',
+        message: describeTransactionError(error),
+        hash: transactionHashFromError(error),
+      });
     }
   }
 
