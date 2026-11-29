@@ -1,0 +1,381 @@
+[
+  {
+    "type": "function",
+    "name": "checkForRebalance",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "ok",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "curatorStepDown",
+    "inputs": [
+      {
+        "name": "target",
+        "type": "uint8",
+        "internalType": "enum StrategyTypes.RiskMode"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "describe",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "tuple",
+        "internalType": "struct Label",
+        "components": [
+          {
+            "name": "mode",
+            "type": "uint8",
+            "internalType": "enum StrategyTypes.RiskMode"
+          },
+          {
+            "name": "lastReason",
+            "type": "bytes32",
+            "internalType": "bytes32"
+          },
+          {
+            "name": "lastModeChange",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "stepDownsTotal",
+            "type": "uint16",
+            "internalType": "uint16"
+          },
+          {
+            "name": "needsRebalance",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "lastRebalanceBlock",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "oracle",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "maxOracleAge",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "maxDeviationBps",
+            "type": "uint16",
+            "internalType": "uint16"
+          },
+          {
+            "name": "maxJumpTicks",
+            "type": "uint24",
+            "internalType": "uint24"
+          },
+          {
+            "name": "noRebalanceBlocks",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "curator",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "timelock",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "curatorCanMoveFunds",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "upgradeable",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "exitAlwaysInKind",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "epochCount",
+            "type": "uint64",
+            "internalType": "uint64"
+          }
+        ]
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "evaluate",
+    "inputs": [],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "lastReason",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "maxDrawdownBps",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint16",
+        "internalType": "uint16"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "mode",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint8",
+        "internalType": "enum StrategyTypes.RiskMode"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "needsRebalance",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "notifyRebalanced",
+    "inputs": [
+      {
+        "name": "tickLower",
+        "type": "int24",
+        "internalType": "int24"
+      },
+      {
+        "name": "tickUpper",
+        "type": "int24",
+        "internalType": "int24"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "oracleReason",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "reportDrawdownBreach",
+    "inputs": [],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "setHealthParams",
+    "inputs": [
+      {
+        "name": "p",
+        "type": "tuple",
+        "internalType": "struct StrategyTypes.HealthParams",
+        "components": [
+          {
+            "name": "maxOracleAge",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "maxDeviationBps",
+            "type": "uint16",
+            "internalType": "uint16"
+          },
+          {
+            "name": "maxJumpTicks",
+            "type": "uint24",
+            "internalType": "uint24"
+          },
+          {
+            "name": "noRebalanceBlocks",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "healthyBlocksToStepUp",
+            "type": "uint16",
+            "internalType": "uint16"
+          },
+          {
+            "name": "stepUpCooldown",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "edgeMarginBps",
+            "type": "uint16",
+            "internalType": "uint16"
+          },
+          {
+            "name": "maxDrawdownBps",
+            "type": "uint16",
+            "internalType": "uint16"
+          }
+        ]
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "setVault",
+    "inputs": [
+      {
+        "name": "vault",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "tryStepUp",
+    "inputs": [],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "validatedOraclePrice",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "priceX18",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "reason",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "event",
+    "name": "HealthParamsUpdated",
+    "inputs": [],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "ModeChanged",
+    "inputs": [
+      {
+        "name": "from",
+        "type": "uint8",
+        "indexed": true,
+        "internalType": "enum StrategyTypes.RiskMode"
+      },
+      {
+        "name": "to",
+        "type": "uint8",
+        "indexed": true,
+        "internalType": "enum StrategyTypes.RiskMode"
+      },
+      {
+        "name": "reason",
+        "type": "bytes32",
+        "indexed": false,
+        "internalType": "bytes32"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "RangeUpdated",
+    "inputs": [
+      {
+        "name": "tickLower",
+        "type": "int24",
+        "indexed": false,
+        "internalType": "int24"
+      },
+      {
+        "name": "tickUpper",
+        "type": "int24",
+        "indexed": false,
+        "internalType": "int24"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "VaultLinked",
+    "inputs": [
+      {
+        "name": "vault",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  }
+]

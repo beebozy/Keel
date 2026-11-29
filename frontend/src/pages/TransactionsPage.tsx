@@ -1,0 +1,367 @@
+import { useState } from 'react';
+import { erc20Abi, type Address } from 'viem';
+import { useAccount, useChainId, usePublicClient, useWriteContract } from 'wagmi';
+
+import { ConnectButton } from '../components/ConnectButton';
+import { guardHookWriteAbi, vaultWriteAbi } from '../data/writeAbis';
+import type { Deployment } from '../config/deployments';
+import { useKeelReads } from '../hooks/useKeelReads';
+import { useTokenAccountState } from '../hooks/useTokenAccountState';
+import { applySlippage, estimateDeposit, estimateWithdraw } from '../lib/estimate';
+import {
+  describeTransactionError,
+  formatAmount,
+  parseAmount,
+} from '../lib/format';
+
+type Props = { deployment: Deployment };
+
+type TxPhase = 'idle' | 'approving' | 'submitting' | 'waiting' | 'done' | 'error';
+
+type TxState = {
+  phase: TxPhase;
+  message: string;
+  hash?: `0x${string}`;
+};
+
+function explorerUrl(hash: `0x${string}`): string {
+  return `https://sepolia.etherscan.io/tx/${hash}`;
+}
+
+export function TransactionsPage({ deployment }: Props) {
+  const { address } = useAccount();
+  const chainId = useChainId();
+  const publicClient = usePublicClient();
+  const { writeContractAsync } = useWriteContract();
+  const reads = useKeelReads(deployment);
+  const tokens = useTokenAccountState(deployment);
+
+  const [amount0Input, setAmount0Input] = useState('');
+  const [amount1Input, setAmount1Input] = useState('');
+  const [slippageInput, setSlippageInput] = useState('50');
+  const [sharesInput, setSharesInput] = useState('');
+  const [tx, setTx] = useState<TxState>({ phase: 'idle', message: '' });
+
+  const correctChain = chainId === 11155111;
+  const busy = tx.phase === 'approving' || tx.phase === 'submitting' || tx.phase === 'waiting';
+
+  const amount0 = parseAmount(amount0Input, deployment.token0.decimals);
+  const amount1 = parseAmount(amount1Input, deployment.token1.decimals);
+  const withdrawShares = parseAmount(sharesInput, 18);
+  const slippageBps = Number.parseInt(slippageInput || '0', 10);
+  const validSlippage = Number.isFinite(slippageBps) && slippageBps >= 0 && slippageBps <= 10_000;
+
+  const holdings0 = reads.totalAssets0.data ?? undefined;
+  const holdings1 = reads.totalAssets1.data ?? undefined;
+  const supply = reads.totalSupply.data ?? undefined;
+
+  const depositEstimate = estimateDeposit(amount0, amount1, holdings0, holdings1, supply);
+  const minShares = depositEstimate
+    ? applySlippage(depositEstimate.shares, validSlippage ? slippageBps : undefined)
+    : undefined;
+  const withdrawEstimate = estimateWithdraw(withdrawShares, holdings0, holdings1, supply);
+
+  async function wait(hash: `0x${string}`) {
+    if (!publicClient) throw new Error('RPC client unavailable.');
+    await publicClient.waitForTransactionReceipt({ hash });
+    setTx({ phase: 'waiting', message: 'Transaction confirmed. Refreshing state…', hash });
+    reads.refetchAll();
+    tokens.refetchAll();
+  }
+
+  async function approveIfNeeded(token: Address, allowance: bigint | undefined, amount: bigint, symbol: string) {
+    if (amount === 0n) return;
+    if (allowance !== undefined && allowance >= amount) return;
+    setTx({ phase: 'approving', message: `Approving ${symbol} for the vault…` });
+    const hash = await writeContractAsync({
+      address: token,
+      abi: erc20Abi,
+      functionName: 'approve',
+      args: [deployment.vault, amount],
+    });
+    await wait(hash);
+  }
+
+  async function onDeposit() {
+    if (!address || !correctChain) return;
+    if (
+      amount0 === undefined ||
+      amount1 === undefined ||
+      amount0 <= 0n ||
+      amount1 <= 0n ||
+      minShares === undefined ||
+      depositEstimate === undefined
+    ) {
+      setTx({ phase: 'error', message: 'Enter valid amounts. First-deposit estimates are not available in the UI.' });
+      return;
+    }
+
+    try {
+      await approveIfNeeded(
+        deployment.token0.address,
+        tokens.allowance0.data,
+        depositEstimate.contributed0,
+        deployment.token0.symbol,
+      );
+      await approveIfNeeded(
+        deployment.token1.address,
+        tokens.allowance1.data,
+        depositEstimate.contributed1,
+        deployment.token1.symbol,
+      );
+
+      setTx({ phase: 'submitting', message: 'Submitting deposit…' });
+      const hash = await writeContractAsync({
+        address: deployment.vault,
+        abi: vaultWriteAbi,
+        functionName: 'deposit',
+        args: [amount0, amount1, address, minShares],
+      });
+      await wait(hash);
+      setTx({ phase: 'done', message: 'Deposit confirmed.', hash });
+    } catch (error) {
+      setTx({ phase: 'error', message: describeTransactionError(error) });
+    }
+  }
+
+  async function onWithdraw() {
+    if (!address || !correctChain) return;
+    if (withdrawShares === undefined || withdrawShares <= 0n) {
+      setTx({ phase: 'error', message: 'Enter a valid share amount.' });
+      return;
+    }
+
+    try {
+      setTx({ phase: 'submitting', message: 'Submitting in-kind withdrawal…' });
+      const hash = await writeContractAsync({
+        address: deployment.vault,
+        abi: vaultWriteAbi,
+        functionName: 'withdraw',
+        args: [withdrawShares, address],
+      });
+      await wait(hash);
+      setTx({ phase: 'done', message: 'Withdrawal confirmed. Tokens were returned in kind.', hash });
+    } catch (error) {
+      setTx({ phase: 'error', message: describeTransactionError(error) });
+    }
+  }
+
+  async function runPublicAction(action: 'rebalance' | 'closeEpoch' | 'evaluate' | 'tryStepUp') {
+    try {
+      setTx({ phase: 'submitting', message: `Submitting ${action}…` });
+      let hash: `0x${string}`;
+      if (action === 'rebalance' || action === 'closeEpoch') {
+        hash = await writeContractAsync({
+          address: deployment.vault,
+          abi: vaultWriteAbi,
+          functionName: action,
+        });
+      } else {
+        hash = await writeContractAsync({
+          address: deployment.hook,
+          abi: guardHookWriteAbi,
+          functionName: action,
+        });
+      }
+      await wait(hash);
+      setTx({ phase: 'done', message: `${action} confirmed.`, hash });
+    } catch (error) {
+      setTx({ phase: 'error', message: describeTransactionError(error) });
+    }
+  }
+
+  return (
+    <div className="page">
+      <header className="pageHeader">
+        <div>
+          <p className="eyebrow">Transact</p>
+          <h1>Deposit and withdraw</h1>
+        </div>
+        <ConnectButton />
+      </header>
+
+      {!address ? (
+        <div className="txStatus">Connect a wallet to prepare a transaction.</div>
+      ) : !correctChain ? (
+        <div className="txStatus error">Switch to Sepolia before transacting.</div>
+      ) : null}
+
+      <div className="txGrid">
+        <section className="txForm">
+          <h2>Deposit</h2>
+          <p className="txHelp">
+            Balances: {formatAmount(tokens.balance0.data, deployment.token0.decimals, 4)} {deployment.token0.symbol}
+            {' · '}
+            {formatAmount(tokens.balance1.data, deployment.token1.decimals, 4)} {deployment.token1.symbol}
+          </p>
+
+          <div className="txField">
+            <label htmlFor="amount0">{deployment.token0.symbol} amount</label>
+            <div className="txInputRow">
+              <input
+                id="amount0"
+                inputMode="decimal"
+                value={amount0Input}
+                onChange={(event) => setAmount0Input(event.target.value)}
+                placeholder="0.0"
+              />
+              <span className="txToken">{deployment.token0.symbol}</span>
+            </div>
+          </div>
+
+          <div className="txField">
+            <label htmlFor="amount1">{deployment.token1.symbol} amount</label>
+            <div className="txInputRow">
+              <input
+                id="amount1"
+                inputMode="decimal"
+                value={amount1Input}
+                onChange={(event) => setAmount1Input(event.target.value)}
+                placeholder="0.0"
+              />
+              <span className="txToken">{deployment.token1.symbol}</span>
+            </div>
+          </div>
+
+          <div className="txField">
+            <label htmlFor="slippage">Min shares tolerance</label>
+            <div className="txInputRow">
+              <input
+                id="slippage"
+                inputMode="numeric"
+                value={slippageInput}
+                onChange={(event) => setSlippageInput(event.target.value)}
+              />
+              <span className="txToken">bps</span>
+            </div>
+            <div className="txHelp">50 bps = accept up to 0.5% below the estimated share count.</div>
+          </div>
+
+          <div className="txSummary">
+            <div className="txSummaryRow">
+              <span>Estimated shares</span>
+              <span>{depositEstimate === undefined ? '—' : formatAmount(depositEstimate.shares, 18, 6)}</span>
+            </div>
+            <div className="txSummaryRow">
+              <span>minShares</span>
+              <span>{minShares === undefined ? '—' : formatAmount(minShares, 18, 6)}</span>
+            </div>
+            <div className="txSummaryRow">
+              <span>Contributed {deployment.token0.symbol}</span>
+              <span>{depositEstimate === undefined ? '—' : formatAmount(depositEstimate.contributed0, deployment.token0.decimals, 6)}</span>
+            </div>
+            <div className="txSummaryRow">
+              <span>Contributed {deployment.token1.symbol}</span>
+              <span>{depositEstimate === undefined ? '—' : formatAmount(depositEstimate.contributed1, deployment.token1.decimals, 6)}</span>
+            </div>
+          </div>
+
+          <div className="txActions">
+            <button
+              type="button"
+              className="buttonPrimary"
+              disabled={!address || !correctChain || busy || minShares === undefined}
+              onClick={() => void onDeposit()}
+            >
+              Approve and deposit
+            </button>
+          </div>
+          <p className="txHelp">
+            Estimates mirror the proportional share math and favour existing holders. Actual shares are
+            determined by the contract and shown by the `Deposited` event.
+          </p>
+        </section>
+
+        <section className="txForm">
+          <h2>Withdraw</h2>
+          <p className="txHelp">
+            Your shares: {formatAmount(tokens.shares.data, 18, 6)}
+          </p>
+
+          <div className="txField">
+            <label htmlFor="withdrawShares">Shares to redeem</label>
+            <div className="txInputRow">
+              <input
+                id="withdrawShares"
+                inputMode="decimal"
+                value={sharesInput}
+                onChange={(event) => setSharesInput(event.target.value)}
+                placeholder="0.0"
+              />
+              <span className="txToken">KEEL</span>
+            </div>
+          </div>
+
+          <div className="txSummary">
+            <div className="txSummaryRow">
+              <span>Estimated {deployment.token0.symbol}</span>
+              <span>{withdrawEstimate === undefined ? '—' : formatAmount(withdrawEstimate.amount0, deployment.token0.decimals, 6)}</span>
+            </div>
+            <div className="txSummaryRow">
+              <span>Estimated {deployment.token1.symbol}</span>
+              <span>{withdrawEstimate === undefined ? '—' : formatAmount(withdrawEstimate.amount1, deployment.token1.decimals, 6)}</span>
+            </div>
+          </div>
+
+          <div className="txActions">
+            <button
+              type="button"
+              className="buttonPrimary"
+              disabled={!address || !correctChain || busy || withdrawShares === undefined || withdrawShares <= 0n}
+              onClick={() => void onWithdraw()}
+            >
+              Withdraw in kind
+            </button>
+          </div>
+          <p className="txHelp">
+            Withdrawal returns both underlying tokens. Amounts depend on the vault position and idle
+            balances at execution time. No instant-liquidity guarantee is implied.
+          </p>
+        </section>
+      </div>
+
+      <section className="panel">
+        <div className="panelHeader">
+          <h2>Public actions</h2>
+          <span className="panelStatus">permissionless</span>
+        </div>
+        <p className="txHelp">
+          These calls may no-op or revert by design. `rebalance()` can return false with a skip reason,
+          and `closeEpoch()` reverts before the next interval.
+        </p>
+        <div className="publicActions">
+          <button type="button" className="buttonSecondary" disabled={busy} onClick={() => void runPublicAction('rebalance')}>
+            Rebalance
+          </button>
+          <button type="button" className="buttonSecondary" disabled={busy} onClick={() => void runPublicAction('closeEpoch')}>
+            Close epoch
+          </button>
+          <button type="button" className="buttonSecondary" disabled={busy} onClick={() => void runPublicAction('evaluate')}>
+            Evaluate
+          </button>
+          <button type="button" className="buttonSecondary" disabled={busy} onClick={() => void runPublicAction('tryStepUp')}>
+            Try step up
+          </button>
+        </div>
+      </section>
+
+      {tx.phase !== 'idle' ? (
+        <div
+          className={`txStatus ${tx.phase === 'error' ? 'error' : tx.phase === 'done' ? 'success' : ''}`}
+          role="status"
+          aria-live="polite"
+        >
+          <strong>{tx.phase}:</strong> {tx.message}
+          {tx.hash ? (
+            <>
+              {' · '}
+              <a href={explorerUrl(tx.hash)} target="_blank" rel="noreferrer">
+                view transaction
+              </a>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}

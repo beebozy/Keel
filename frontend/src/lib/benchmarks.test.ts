@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  calculateMetrics,
+  cleanSeries,
+  formatMetricPercent,
+  normalizeSeries,
+  parseNormalizedSeries,
+} from './benchmarks';
+
+const DAY = 86_400;
+
+describe('calculateMetrics', () => {
+  it('computes total return and drawdown from share prices', () => {
+    const metrics = calculateMetrics([
+      { timestamp: 0, value: 100 },
+      { timestamp: DAY, value: 80 },
+      { timestamp: DAY * 2, value: 120 },
+    ]);
+
+    expect(metrics).toBeDefined();
+    expect(metrics?.totalReturnPct).toBeCloseTo(20);
+    expect(metrics?.maxDrawdownPct).toBeCloseTo(-20);
+    expect(metrics?.days).toBe(2);
+  });
+
+  it('requires two valid points and positive timestamps', () => {
+    expect(calculateMetrics([{ timestamp: 0, value: 100 }])).toBeUndefined();
+    expect(
+      calculateMetrics([
+        { timestamp: DAY, value: 100 },
+        { timestamp: DAY, value: 110 },
+      ]),
+    ).toBeUndefined();
+  });
+
+  it('only reports volatility when multiple return intervals exist', () => {
+    const two = calculateMetrics([
+      { timestamp: 0, value: 100 },
+      { timestamp: DAY, value: 110 },
+    ]);
+    const three = calculateMetrics([
+      { timestamp: 0, value: 100 },
+      { timestamp: DAY, value: 110 },
+      { timestamp: DAY * 2, value: 105 },
+    ]);
+
+    expect(two?.annualizedVolatilityPct).toBeUndefined();
+    expect(three?.annualizedVolatilityPct).toBeGreaterThan(0);
+  });
+});
+
+describe('series helpers', () => {
+  it('cleans, sorts and normalizes series', () => {
+    const cleaned = cleanSeries([
+      { timestamp: DAY, value: 110 },
+      { timestamp: 0, value: 100 },
+      { timestamp: DAY * 2, value: Number.NaN },
+    ]);
+    expect(cleaned.map((point) => point.value)).toEqual([100, 110]);
+
+    expect(normalizeSeries(cleaned)).toEqual([
+      { timestamp: 0, value: 100 },
+      { timestamp: DAY, value: 110 },
+    ]);
+  });
+
+  it('parses normalized external payloads with seconds or milliseconds', () => {
+    const parsed = parseNormalizedSeries({
+      points: [
+        { ts: 1_700_000_000_000, sharePrice: '1.2' },
+        { ts: 1_700_086_400, value: 1.3 },
+        { ts: 1_700_172_800, nav: 0 },
+      ],
+    });
+
+    expect(parsed).toEqual([
+      { timestamp: 1_700_000_000, value: 1.2 },
+      { timestamp: 1_700_086_400, value: 1.3 },
+    ]);
+  });
+
+  it('never renders zero as an available percentage', () => {
+    expect(formatMetricPercent(undefined)).toBe('—');
+    expect(formatMetricPercent(Number.NaN)).toBe('—');
+    expect(formatMetricPercent(0)).toBe('0.00%');
+  });
+});

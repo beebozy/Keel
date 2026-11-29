@@ -1,0 +1,40 @@
+import { useState } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
+
+import { AppShell } from './components/AppShell';
+import { defaultDeploymentId, deployments, type DeploymentId } from './config/deployments';
+import { ContractsPage } from './pages/ContractsPage';
+import { ControlsPage } from './pages/ControlsPage';
+import { DocsPage } from './pages/DocsPage';
+import { LandingPage } from './pages/LandingPage';
+import { OverviewPage } from './pages/OverviewPage';
+import { PerformancePage } from './pages/PerformancePage';
+import { PositionPage } from './pages/PositionPage';
+import { RiskPage } from './pages/RiskPage';
+import { TransactionsPage } from './pages/TransactionsPage';
+
+export default function App() {
+  const [deploymentId, setDeploymentId] = useState<DeploymentId>(defaultDeploymentId);
+  const deployment = deployments[deploymentId];
+
+  return (
+    <AppShell
+      deployment={deployment}
+      deploymentId={deploymentId}
+      onDeploymentChange={setDeploymentId}
+    >
+      <Routes>
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/app" element={<OverviewPage deployment={deployment} />} />
+        <Route path="/app/position" element={<PositionPage deployment={deployment} />} />
+        <Route path="/app/risk" element={<RiskPage deployment={deployment} />} />
+        <Route path="/app/performance" element={<PerformancePage deployment={deployment} />} />
+        <Route path="/app/transact" element={<TransactionsPage deployment={deployment} />} />
+        <Route path="/app/controls" element={<ControlsPage deployment={deployment} />} />
+        <Route path="/app/contracts" element={<ContractsPage deployment={deployment} />} />
+        <Route path="/docs" element={<DocsPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </AppShell>
+  );
+}
