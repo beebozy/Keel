@@ -182,6 +182,11 @@ contract Deploy is KeelConfig {
         vm.writeLine(path, string.concat("Token1: ", vm.toString(c.token1)));
         vm.writeLine(path, string.concat("Oracle: ", vm.toString(address(c.oracle))));
         vm.writeLine(path, string.concat("OracleIsMock: ", vm.toString(c.oracleIsMock)));
+        vm.writeLine(path, string.concat("OracleIsChainlink: ", vm.toString(c.oracleIsChainlink)));
+        vm.writeLine(path, string.concat("ChainlinkFeed0: ", vm.toString(c.chainlinkFeed0)));
+        vm.writeLine(path, string.concat("ChainlinkFeed1: ", vm.toString(c.chainlinkFeed1)));
+        vm.writeLine(path, string.concat("ChainlinkInverted: ", vm.toString(c.chainlinkInverted)));
+        vm.writeLine(path, string.concat("InitialPriceX18: ", vm.toString(c.initialPriceX18)));
         vm.writeLine(path, string.concat("GuardHook: ", vm.toString(hookAddr)));
         vm.writeLine(path, string.concat("HookSalt: ", vm.toString(c.hookSalt)));
         vm.writeLine(path, "HookFlags: 0x1840");

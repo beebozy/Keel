@@ -126,10 +126,13 @@ No mocks or `PoolManager` are deployed unless their `DEPLOY_*` flag is explicitl
 | `TOKEN0`, `TOKEN1` | Required unless `DEPLOY_MOCK_TOKENS=true` | `TOKEN0` must be numerically lower than `TOKEN1`. |
 | `DEC0`, `DEC1` | Required with real tokens; `18` with mocks | Token decimals, <= 36. |
 | `TOKEN0_NAME`, `TOKEN0_SYMBOL`, `TOKEN1_NAME`, `TOKEN1_SYMBOL` | `Mock Token 0`/`MT0`, `Mock Token 1`/`MT1` | Mock token metadata only. |
-| `ORACLE` | Required unless `DEPLOY_MOCK_ORACLE=true` | Mock oracle is local/test only. |
-| `INITIAL_PRICE_X18` | `1e18` | Price used for the mock oracle and default sqrt price. |
+| `ORACLE` | Required unless a `DEPLOY_*_ORACLE` flag is set | Use an already deployed `IOracleAdapter`. |
+| `INITIAL_PRICE_X18` | Adapter `getPrice()` | Overrides the oracle price used for the mock oracle and pool sqrt price. |
 | `SQRT_PRICE_X96` | Derived from `INITIAL_PRICE_X18` | Overrides the initial pool sqrt price. |
-| `DEPLOY_POOL_MANAGER`, `DEPLOY_MOCK_TOKENS`, `DEPLOY_MOCK_ORACLE` | `false` | Explicit opt-ins for local/test deployments. |
+| `DEPLOY_POOL_MANAGER`, `DEPLOY_MOCK_TOKENS` | `false` | Explicit opt-ins for local/test deployments. |
+| `DEPLOY_MOCK_ORACLE`, `DEPLOY_CHAINLINK_ORACLE` | `false` | Mutually explicit oracle deployment paths. Mock is local/test only. |
+| `CHAINLINK_FEED0`, `CHAINLINK_FEED1` | Required with `DEPLOY_CHAINLINK_ORACLE=true` | USD feeds for token0 and token1; must have code. |
+| `CHAINLINK_INVERTED` | `false` | Set `true` if the feeds are passed in the opposite token order. |
 | `POOL_FEE` | `3000` | Static `uint24` pool fee. |
 | `TICK_SPACING` | `60` | Positive `int24`; `RANGE_WIDTH_TICKS` must be a multiple of `2 * TICK_SPACING`. |
 | `VAULT_NAME`, `VAULT_SYMBOL` | `Keel Vault`, `KEEL` | Vault ERC20 metadata. |
@@ -174,7 +177,29 @@ forge script script/Deploy.s.sol:Deploy \
   --rpc-url "$RPC_URL" --private-key "$PRIVATE_KEY" --broadcast -vvvv
 ```
 
-Record the `GuardHook`, `Vault`, `PoolId`, and mined `HOOK_SALT` from the logs.
+For a Chainlink-backed deployment, omit `ORACLE` and set `DEPLOY_CHAINLINK_ORACLE=true` with the two
+USD feeds. The adapter converts `feed0 / feed1` into `priceX18` (token1 per token0, 1e18 scale), and
+`Deploy.s.sol` seeds the pool from that same price unless `INITIAL_PRICE_X18` or `SQRT_PRICE_X96` is
+set explicitly. Feeds must be deployed contracts; both `decimals()` values are handled on-chain.
+
+Example: Sepolia WBTC/WETH with fresh Chainlink BTC/USD and ETH/USD feeds:
+
+```shell
+EXPECTED_CHAIN_ID=11155111 \
+POOL_MANAGER=0xE03A1074c86CFeDd5C142C4F04F1a1536e203543 \
+TOKEN0=0xC2C1d50Ce80C7418bB39A5eaF073E3870e2AbC7F DEC0=8 \
+TOKEN1=0xf6081C62c44e85A025101c99FB9f74Afc36B23CA DEC1=18 \
+DEPLOY_CHAINLINK_ORACLE=true \
+CHAINLINK_FEED0=0x1b44F3514812d835EB1BDB0acB33d3fA3351Ee43 \
+CHAINLINK_FEED1=0x694AA1769357215DE4FAC081bf1f309aDC325306 \
+HEALTH_MAX_ORACLE_AGE=7200 VAULT_MAX_ORACLE_AGE=7200 \
+HEALTH_MAX_DEVIATION_BPS=100 \
+CURATOR=0x... \
+forge script script/Deploy.s.sol:Deploy \
+  --rpc-url "$SEPOLIA_RPC_URL" --private-key "$PRIVATE_KEY" --broadcast -vvvv
+```
+
+Record the `GuardHook`, `Vault`, `PoolId`, mined `HOOK_SALT`, adapter, and feed addresses from the logs.
 
 ### Configure/verify
 
@@ -198,12 +223,16 @@ forge script script/ConfigurePool.s.sol:ConfigurePool \
 ### Make targets
 
 The `Makefile` wraps the scripts for Base, Sepolia and Unichain. It reads `.env` if present and
-checks required variables before invoking Forge.
+checks required variables before invoking Forge. Add `EXTRA_ENV_FILE=<path>` to layer a non-secret
+per-deployment config over `.env`; `deployments/sepolia-real.env` contains the Chainlink-backed
+WBTC/WETH settings and live addresses used for the Sepolia demo. To force a fresh deployment,
+remove `ORACLE`, `HOOK` and `VAULT`, and set `DEPLOY_CHAINLINK_ORACLE=true`.
 
 | Target | Chain | Action |
 | --- | --- | --- |
 | `make dry-run-base` / `make deploy-base` / `make configure-base` | Base (`8453`) | Simulate / broadcast `Deploy` / run `ConfigurePool` |
 | `make dry-run-sepolia` / `make deploy-sepolia` / `make configure-sepolia` | Ethereum Sepolia (`11155111`) | Same |
+| `make dry-run-sepolia-real` / `make deploy-sepolia-real` | Ethereum Sepolia (`11155111`) | Same deploy flow, named for real-token/Chainlink config |
 | `make dry-run-unichain` / `make deploy-unichain` / `make configure-unichain` | Unichain (`130`) | Same |
 
 Set per-network RPC URLs and the signer in `.env` (or the shell):
@@ -214,12 +243,17 @@ SEPOLIA_RPC_URL=...
 UNICHAIN_RPC_URL=...
 PRIVATE_KEY=...
 CURATOR=0x...
-# plus POOL_MANAGER, TOKEN0/1, DEC0/1, ORACLE (or explicit DEPLOY_* mock flags)
+# plus POOL_MANAGER, TOKEN0/1, DEC0/1, ORACLE (or explicit DEPLOY_* mock/Chainlink flags)
 ```
 
 ```shell
 make dry-run-sepolia
 make deploy-sepolia
+make configure-sepolia HOOK=0x... VAULT=0x...
+
+# Chainlink-backed Sepolia demo (secrets stay in .env)
+make EXTRA_ENV_FILE=deployments/sepolia-real.env dry-run-sepolia-real
+make EXTRA_ENV_FILE=deployments/sepolia-real.env deploy-sepolia-real
 make configure-sepolia HOOK=0x... VAULT=0x...
 ```
 
@@ -227,8 +261,9 @@ make configure-sepolia HOOK=0x... VAULT=0x...
 
 `Deploy.s.sol` writes all deployed addresses and key parameters to
 `deployments/deployment-<chain>.txt`, creating the `deployments/` folder if needed. The file
-includes the chain id, deployer, curator, `PoolManager`, tokens, oracle, `GuardHook`, mined salt,
-pool id, `Vault`, fee, tick spacing and initial sqrt price. Override the path with
+includes the chain id, deployer, curator, `PoolManager`, tokens, oracle (including Chainlink feed
+details when used), `GuardHook`, mined salt, pool id, `Vault`, fee, tick spacing, initial price and
+initial sqrt price. Override the path with
 `DEPLOYMENT_FILE=/path/to/file.txt`; `foundry.toml` grants read-write access to `./deployments`,
 so an alternative location needs a matching `fs_permissions` entry.
 

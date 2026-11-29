@@ -17,6 +17,7 @@ import {MockERC20} from "../test/mocks/MockERC20.sol";
 import {MockOracleAdapter} from "../test/mocks/MockOracleAdapter.sol";
 
 import {IOracleAdapter} from "../src/interfaces/IOracleAdapter.sol";
+import {AggregatorV3Interface, ChainlinkOracleAdapter} from "../src/oracle/OracleAdapter.sol";
 import {Vault} from "../src/core/Vault.sol";
 import {StrategyTypes} from "../src/types/StrategyTypes.sol";
 
@@ -46,8 +47,13 @@ abstract contract KeelConfig is Script {
         uint24 fee;
         int24 tickSpacing;
         uint160 sqrtPriceX96;
+        uint256 initialPriceX18;
         IOracleAdapter oracle;
         bool oracleIsMock;
+        bool oracleIsChainlink;
+        address chainlinkFeed0;
+        address chainlinkFeed1;
+        bool chainlinkInverted;
         address deployer;
         address curator;
         bytes32 hookSalt;
@@ -98,9 +104,11 @@ abstract contract KeelConfig is Script {
         console2.log("Decimals:", uint256(c.dec0), uint256(c.dec1));
         console2.log("Pool fee:", uint256(c.fee));
         console2.log("Tick spacing:", int256(c.tickSpacing));
+        console2.log("Initial priceX18:", c.initialPriceX18);
         console2.log("Initial sqrtPriceX96:", c.sqrtPriceX96);
         console2.log("Oracle:", address(c.oracle));
         if (c.oracleIsMock) console2.log("WARNING: oracle is a MOCK - testnet/local only");
+        if (c.oracleIsChainlink) console2.log("Oracle source: Chainlink feeds");
         if (c.hookSalt == bytes32(0)) console2.log("HOOK_SALT not set; a salt will be mined");
     }
 
@@ -175,20 +183,57 @@ abstract contract KeelConfig is Script {
 
     function _loadOracle(Config memory c) internal {
         address oracleAddr = vm.envOr("ORACLE", address(0));
-        uint256 priceX18 = _envUint("INITIAL_PRICE_X18", 1e18);
-        if (priceX18 == 0) revert BadConfig("INITIAL_PRICE_X18 must be > 0");
+        bool deployMock = vm.envOr("DEPLOY_MOCK_ORACLE", false);
+        bool deployChainlink = vm.envOr("DEPLOY_CHAINLINK_ORACLE", false);
+        if (deployMock && deployChainlink) {
+            revert BadConfig("Set either DEPLOY_MOCK_ORACLE or DEPLOY_CHAINLINK_ORACLE, not both");
+        }
 
-        if (oracleAddr == address(0)) {
-            if (!vm.envOr("DEPLOY_MOCK_ORACLE", false)) {
-                revert BadConfig("Set ORACLE, or DEPLOY_MOCK_ORACLE=true for local/test use");
+        if (oracleAddr != address(0)) {
+            if (deployMock || deployChainlink) {
+                revert BadConfig("Set ORACLE, or an explicit DEPLOY_* oracle flag, not both");
             }
+            c.oracle = IOracleAdapter(oracleAddr);
+            return;
+        }
+
+        if (deployMock) {
+            uint256 priceX18 = _envUint("INITIAL_PRICE_X18", 1e18);
+            if (priceX18 == 0) revert BadConfig("INITIAL_PRICE_X18 must be > 0");
             vm.broadcast(c.deployer);
             c.oracle = IOracleAdapter(address(new MockOracleAdapter(priceX18)));
             c.oracleIsMock = true;
             console2.log("WARNING: deployed MockOracleAdapter:", address(c.oracle));
-        } else {
-            c.oracle = IOracleAdapter(oracleAddr);
+            return;
         }
+
+        if (!deployChainlink) {
+            revert BadConfig("Set ORACLE, DEPLOY_MOCK_ORACLE=true, or DEPLOY_CHAINLINK_ORACLE=true");
+        }
+
+        address feed0 = vm.envOr("CHAINLINK_FEED0", address(0));
+        address feed1 = vm.envOr("CHAINLINK_FEED1", address(0));
+        if (feed0 == address(0) || feed1 == address(0)) {
+            revert BadConfig("CHAINLINK_FEED0 and CHAINLINK_FEED1 are required");
+        }
+        _requireCode(feed0, "CHAINLINK_FEED0");
+        _requireCode(feed1, "CHAINLINK_FEED1");
+
+        c.chainlinkFeed0 = feed0;
+        c.chainlinkFeed1 = feed1;
+        c.chainlinkInverted = vm.envOr("CHAINLINK_INVERTED", false);
+        vm.broadcast(c.deployer);
+        c.oracle = IOracleAdapter(
+            address(
+                new ChainlinkOracleAdapter(
+                    AggregatorV3Interface(feed0), AggregatorV3Interface(feed1), c.chainlinkInverted
+                )
+            )
+        );
+        c.oracleIsChainlink = true;
+        console2.log("Deployed ChainlinkOracleAdapter:", address(c.oracle));
+        console2.log("Chainlink feeds:", feed0, feed1);
+        console2.log("Chainlink feeds inverted:", c.chainlinkInverted);
     }
 
     function _loadPoolParams(Config memory c) internal view {
@@ -202,10 +247,11 @@ abstract contract KeelConfig is Script {
         if (spacingRaw <= 0 || spacingRaw > type(int24).max) revert BadConfig("TICK_SPACING out of range");
         c.tickSpacing = int24(spacingRaw);
 
+        c.initialPriceX18 = _envUint("INITIAL_PRICE_X18", 0);
+        if (c.initialPriceX18 == 0) c.initialPriceX18 = _oraclePriceX18(c);
+
         uint160 sqrtOverride = uint160(_bounded(_envUint("SQRT_PRICE_X96", 0), type(uint160).max, "SQRT_PRICE_X96"));
-        c.sqrtPriceX96 = sqrtOverride == 0
-            ? _sqrtPriceFromPrice1e18(_envUint("INITIAL_PRICE_X18", 1e18), c.dec0, c.dec1)
-            : sqrtOverride;
+        c.sqrtPriceX96 = sqrtOverride == 0 ? _sqrtPriceFromPrice1e18(c.initialPriceX18, c.dec0, c.dec1) : sqrtOverride;
         if (c.sqrtPriceX96 == 0) revert BadConfig("sqrt price is zero");
     }
 
@@ -296,6 +342,18 @@ abstract contract KeelConfig is Script {
             dec0: c.dec0,
             dec1: c.dec1
         });
+    }
+
+    /// @dev Reads the configured adapter so the pool can be seeded from the same price source that
+    ///      GuardHook will enforce. An explicit INITIAL_PRICE_X18 still takes precedence.
+    function _oraclePriceX18(Config memory c) internal view returns (uint256) {
+        (bool ok, bytes memory ret) = address(c.oracle).staticcall(abi.encodeCall(IOracleAdapter.getPrice, ()));
+        if (!ok || ret.length != 96) revert BadConfig("Oracle getPrice() call failed");
+        StrategyTypes.OraclePrice memory p = abi.decode(ret, (StrategyTypes.OraclePrice));
+        if (!p.valid || p.priceX18 == 0) {
+            revert BadConfig("Oracle price is invalid; check feeds or set INITIAL_PRICE_X18");
+        }
+        return p.priceX18;
     }
 
     function _sqrtPriceFromPrice1e18(uint256 priceX18, uint8 dec0, uint8 dec1)
