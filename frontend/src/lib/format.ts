@@ -103,9 +103,13 @@ export function describeTransactionError(error: unknown): string {
   if (/SlippageExceeded/i.test(raw)) return 'Estimated shares fell below your minShares setting.';
   if (/DepositRejected/i.test(raw)) return 'The vault rejected the deposit based on its current risk state.';
   if (/EpochTooSoon/i.test(raw)) return 'The epoch interval has not elapsed yet.';
-  if (/TooSoon/i.test(raw)) return 'The action is still inside its cooldown window.';
+  if (/TooSoon|CooldownActive/i.test(raw)) return 'The action is still inside its cooldown window.';
+  if (/NotHealthyLongEnough/i.test(raw)) return 'Not enough healthy blocks yet. Run evaluate() in distinct blocks, then retry.';
+  if (/Unhealthy/i.test(raw)) return 'The oracle check is unhealthy. Retry while the validated oracle reason is NONE.';
   if (/NotCurator|NotOwner/i.test(raw)) return 'This action is restricted to its configured owner.';
-  if (/InvalidModeTransition/i.test(raw)) return 'The target mode must be more restrictive than the current mode.';
+  if (/InvalidModeTransition/i.test(raw)) {
+    return 'That mode transition is not allowed. Step-up only works from RULE_BASED or STATIC; step down first.';
+  }
   if (/UnwindNotAllowed/i.test(raw)) return 'Unwind is only available in EXIT mode or to the curator.';
   if (/InsufficientAllowance/i.test(raw)) return 'Token allowance is too low. Approve the vault first.';
   if (/subtraction underflow/i.test(raw)) return 'Token balance or allowance was too low; the transfer could not be made.';

@@ -55,6 +55,8 @@ export function TransactionsPage({ deployment }: Props) {
   const holdings0 = reads.totalAssets0.data ?? undefined;
   const holdings1 = reads.totalAssets1.data ?? undefined;
   const supply = reads.totalSupply.data ?? undefined;
+  const currentMode = reads.describe.data?.mode;
+  const stepUpAvailable = currentMode !== undefined && currentMode !== 0 && currentMode !== 3;
 
   const depositEstimate = estimateDeposit(amount0, amount1, holdings0, holdings1, supply);
   const minShares = depositEstimate
@@ -359,7 +361,8 @@ export function TransactionsPage({ deployment }: Props) {
         </div>
         <p className="txHelp">
           These calls may no-op or revert by design. `rebalance()` can return false with a skip reason,
-          and `closeEpoch()` reverts before the next interval.
+          and `closeEpoch()` reverts before the next interval. `tryStepUp()` only works from RULE_BASED
+          or STATIC; from ADAPTIVE or EXIT it reverts by design.
         </p>
         <div className="publicActions">
           <button type="button" className="buttonSecondary" disabled={busy} onClick={() => void runPublicAction('rebalance')}>
@@ -371,7 +374,13 @@ export function TransactionsPage({ deployment }: Props) {
           <button type="button" className="buttonSecondary" disabled={busy} onClick={() => void runPublicAction('evaluate')}>
             Evaluate
           </button>
-          <button type="button" className="buttonSecondary" disabled={busy} onClick={() => void runPublicAction('tryStepUp')}>
+          <button
+            type="button"
+            className="buttonSecondary"
+            disabled={busy || !stepUpAvailable}
+            title={stepUpAvailable ? undefined : 'Step down from ADAPTIVE before trying to step up.'}
+            onClick={() => void runPublicAction('tryStepUp')}
+          >
             Try step up
           </button>
         </div>
