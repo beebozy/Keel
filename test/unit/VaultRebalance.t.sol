@@ -111,17 +111,13 @@ abstract contract VaultRebalanceTestBase is VaultFixture {
         vm.roll(block.number + 11);
 
         vm.expectRevert(
-            abi.encodeWithSelector(
-                RiskPolicy.OperationNotAllowed.selector, STATIC, StrategyTypes.Operation.REBALANCE
-            )
+            abi.encodeWithSelector(RiskPolicy.OperationNotAllowed.selector, STATIC, StrategyTypes.Operation.REBALANCE)
         );
         vault.rebalance();
 
         _stepDown(EXIT);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                RiskPolicy.OperationNotAllowed.selector, EXIT, StrategyTypes.Operation.REBALANCE
-            )
+            abi.encodeWithSelector(RiskPolicy.OperationNotAllowed.selector, EXIT, StrategyTypes.Operation.REBALANCE)
         );
         vault.rebalance();
     }

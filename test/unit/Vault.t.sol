@@ -236,11 +236,15 @@ abstract contract VaultTestBase is VaultFixture {
     function test_deposit_blockedInStaticAndExit() public {
         _deposit(1000);
         _stepDown(STATIC);
-        vm.expectRevert(abi.encodeWithSelector(RiskPolicy.OperationNotAllowed.selector, STATIC, StrategyTypes.Operation.DEPOSIT));
+        vm.expectRevert(
+            abi.encodeWithSelector(RiskPolicy.OperationNotAllowed.selector, STATIC, StrategyTypes.Operation.DEPOSIT)
+        );
         vault.deposit(unit0, unit1, address(this));
 
         _stepDown(EXIT);
-        vm.expectRevert(abi.encodeWithSelector(RiskPolicy.OperationNotAllowed.selector, EXIT, StrategyTypes.Operation.DEPOSIT));
+        vm.expectRevert(
+            abi.encodeWithSelector(RiskPolicy.OperationNotAllowed.selector, EXIT, StrategyTypes.Operation.DEPOSIT)
+        );
         vault.deposit(unit0, unit1, address(this));
     }
 
@@ -282,7 +286,9 @@ abstract contract VaultTestBase is VaultFixture {
         _deposit(1000);
         _stepDown(STATIC);
         vm.prank(CURATOR);
-        vm.expectRevert(abi.encodeWithSelector(RiskPolicy.OperationNotAllowed.selector, STATIC, StrategyTypes.Operation.UNWIND));
+        vm.expectRevert(
+            abi.encodeWithSelector(RiskPolicy.OperationNotAllowed.selector, STATIC, StrategyTypes.Operation.UNWIND)
+        );
         vault.unwind();
     }
 

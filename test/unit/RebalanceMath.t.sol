@@ -62,8 +62,7 @@ contract RebalanceMathTest is Test {
         int24 tick = _safeTick(tickIn);
         uint160 sqrtP = TickMath.getSqrtPriceAtTick(tick);
 
-        (int24 lower, int24 upper) =
-            RebalanceMath.fitRange(sqrtP, tick, SPACING, WIDTH, uint256(a0), uint256(a1));
+        (int24 lower, int24 upper) = RebalanceMath.fitRange(sqrtP, tick, SPACING, WIDTH, uint256(a0), uint256(a1));
 
         assertEq(lower % SPACING, 0);
         assertEq(uint24(upper - lower), WIDTH);
