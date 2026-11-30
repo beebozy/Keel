@@ -796,7 +796,7 @@ type BenchmarkSnapshot = {
   source: string;
   sourceUrl?: string;
   sharePrice: number;
-  quality: 'live' | 'historical' | 'reference' | 'simulated' | 'unavailable';
+  quality: 'live' | 'historical' | 'reference' | 'simulated' | 'pending' | 'unavailable';
   feesIncluded: boolean;
   gasIncluded: boolean;
 };
@@ -811,6 +811,7 @@ LIVE
 HISTORICAL
 REFERENCE
 SIMULATED
+PENDING
 UNAVAILABLE
 STALE
 ```
