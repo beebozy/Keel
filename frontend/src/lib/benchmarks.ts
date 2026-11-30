@@ -20,6 +20,11 @@ export type BenchmarkMetrics = {
   annualizedVolatilityPct?: number;
 };
 
+// Annualizing a two-day epoch window produces a misleading headline number.
+// Keep the total return, but leave annualized return blank until the series is
+// long enough to support it.
+export const MIN_ANNUALIZATION_DAYS = 30;
+
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
@@ -83,7 +88,10 @@ export function calculateMetrics(points: SeriesPoint[]): BenchmarkMetrics | unde
     observations: clean.length,
     days,
     totalReturnPct,
-    annualizedReturnPct: (Math.pow(last.value / first.value, 365 / days) - 1) * 100,
+    annualizedReturnPct:
+      days >= MIN_ANNUALIZATION_DAYS
+        ? (Math.pow(last.value / first.value, 365 / days) - 1) * 100
+        : undefined,
     maxDrawdownPct: maxDrawdown * 100,
     annualizedVolatilityPct,
   };

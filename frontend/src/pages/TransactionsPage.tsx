@@ -360,9 +360,11 @@ export function TransactionsPage({ deployment }: Props) {
           <span className="panelStatus">permissionless</span>
         </div>
         <p className="txHelp">
-          These calls may no-op or revert by design. `rebalance()` can return false with a skip reason,
-          and `closeEpoch()` reverts before the next interval. `tryStepUp()` only works from RULE_BASED
-          or STATIC; from ADAPTIVE or EXIT it reverts by design.
+          Epochs are manual: no keeper is configured, and `closeEpoch()` is permissionless once the
+          interval has elapsed. These calls may no-op or revert by design. `rebalance()` can return
+          false with a skip reason, and `closeEpoch()` reverts before the next interval.
+          `tryStepUp()` only works from RULE_BASED or STATIC; from ADAPTIVE or EXIT it reverts by
+          design.
         </p>
         <div className="publicActions">
           <button type="button" className="buttonSecondary" disabled={busy} onClick={() => void runPublicAction('rebalance')}>

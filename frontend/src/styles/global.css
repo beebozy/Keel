@@ -641,6 +641,10 @@ h3 {
   color: var(--muted);
 }
 
+.emptyAction {
+  margin-top: var(--space-3);
+}
+
 .rangeDiagram {
   margin: var(--space-3) 0 var(--space-4);
   padding: 20px;

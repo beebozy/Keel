@@ -18,6 +18,11 @@ cp .env.example .env.local
 ```
 
 `VITE_SEPOLIA_RPC_URL` is optional; without it the app uses the public Sepolia RPC from wagmi.
+No `.env` file is required for the app to run.
+
+The benchmark series URLs are also optional. When they are blank, the corresponding
+passive-LP, lending, Yearn, and Gauntlet rows stay `UNAVAILABLE`. There are no bundled
+synthetic series and no fallback performance values.
 
 ## Commands
 

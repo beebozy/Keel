@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { usePublicClient, useReadContracts } from 'wagmi';
 
 import { iOracleAdapterAbi } from '../abis/IOracleAdapter.abi';
 import { vaultAbi } from '../abis/Vault.abi';
 import { EmptyState } from '../components/EmptyState';
 import { Metric } from '../components/Metric';
-import { NavChart, type NavPoint } from '../components/NavChart';
+import { NavChart } from '../components/NavChart';
 import type { Deployment } from '../config/deployments';
 import { useKeelReads } from '../hooks/useKeelReads';
 import {
@@ -16,21 +17,9 @@ import {
   type ExternalBenchmarkSeries,
 } from '../lib/benchmarks';
 import { formatInteger, formatUnixTimestamp } from '../lib/format';
+import { buildNavSeries, decodeEpochRecord, decodeOraclePrice } from '../lib/performance';
 
 type Props = { deployment: Deployment };
-
-type EpochRecord = {
-  epoch: bigint;
-  timestamp: bigint;
-  blockNumber: bigint;
-  value1e18: bigint;
-  sharePrice1e18: bigint;
-  drawdownBps: number;
-  mode: number;
-  oracleValued: boolean;
-};
-
-type HodlPrice = readonly [bigint, bigint, boolean];
 
 const EPOCH_SLOTS = 64;
 
@@ -38,33 +27,36 @@ export function PerformancePage({ deployment }: Props) {
   const reads = useKeelReads(deployment);
   const publicClient = usePublicClient();
   const epochCount = reads.epochCount.data ?? 0n;
+  const slotCount = Number(epochCount > BigInt(EPOCH_SLOTS) ? BigInt(EPOCH_SLOTS) : epochCount);
 
   const contracts = useMemo(
     () =>
-      Array.from({ length: EPOCH_SLOTS }, (_, slot) => ({
+      Array.from({ length: slotCount }, (_, slot) => ({
         address: deployment.vault,
         abi: vaultAbi,
         functionName: 'epochRecords' as const,
         args: [BigInt(slot)] as const,
       })),
-    [deployment.vault],
+    [deployment.vault, slotCount],
   );
 
   const epochReads = useReadContracts({
     contracts,
-    query: { enabled: epochCount > 0n, refetchInterval: 30_000 },
+    query: { enabled: slotCount > 0, refetchInterval: 30_000 },
   });
 
   const records = useMemo(() => {
     const results = epochReads.data ?? [];
     return results
-      .flatMap((entry, slot) => {
-        if (!entry.result) return [];
-        const record = entry.result as unknown as EpochRecord;
-        return record.epoch % BigInt(EPOCH_SLOTS) === BigInt(slot) ? [record] : [];
+      .flatMap((entry) => {
+        const record = decodeEpochRecord(entry.result);
+        // An empty ring-buffer slot decodes as all zeroes. `timestamp` is the
+        // reliable written-slot marker because every real epoch has one.
+        if (!record || record.timestamp === 0n || record.epoch >= epochCount) return [];
+        return [record];
       })
       .sort((a, b) => (a.epoch < b.epoch ? -1 : a.epoch > b.epoch ? 1 : 0));
-  }, [epochReads.data]);
+  }, [epochReads.data, epochCount]);
 
   const recordsKey = records.map((record) => record.epoch.toString()).join(',');
   const [hodlValues, setHodlValues] = useState<Array<number | undefined>>([]);
@@ -77,7 +69,11 @@ export function PerformancePage({ deployment }: Props) {
     let cancelled = false;
 
     async function loadHodl() {
-      if (!publicClient || records.length === 0) return;
+      if (!publicClient || records.length === 0) {
+        setHodlValues([]);
+        setHodlStatus('idle');
+        return;
+      }
       setHodlStatus('loading');
 
       try {
@@ -105,20 +101,24 @@ export function PerformancePage({ deployment }: Props) {
         );
 
         const prices = priceResults.map((result) =>
-          result.status === 'fulfilled' ? (result.value as unknown as HodlPrice) : undefined,
+          result.status === 'fulfilled' ? decodeOraclePrice(result.value) : undefined,
         );
-        const firstPrice = prices.find((price) => price && price[2] && price[0] > 0n);
+        const firstPrice = prices.find(
+          (price) => price && price.valid && price.priceX18 > 0n,
+        );
         if (!firstPrice) throw new Error('No historical oracle price available.');
 
         const decimals0 = BigInt(deployment.token0.decimals);
-        const valueAt = (price: bigint) =>
-          (initial0 * price) / 10n ** 18n / 10n ** decimals0 + initial1;
-        const initialValue = valueAt(firstPrice[0]);
+        const decimals1 = BigInt(deployment.token1.decimals);
+        const valueAt = (priceX18: bigint) =>
+          (initial0 * priceX18) / 10n ** 18n / 10n ** decimals0 +
+          (initial1 * 10n ** 18n) / 10n ** decimals1;
+        const initialValue = valueAt(firstPrice.priceX18);
         if (initialValue <= 0n) throw new Error('Initial basket value is zero.');
 
         const values = prices.map((price) => {
-          if (!price || !price[2] || price[0] <= 0n) return undefined;
-          return Number((valueAt(price[0]) * 100n) / initialValue);
+          if (!price || !price.valid || price.priceX18 <= 0n) return undefined;
+          return Number((valueAt(price.priceX18) * 100n) / initialValue);
         });
 
         if (cancelled) return;
@@ -138,17 +138,8 @@ export function PerformancePage({ deployment }: Props) {
     };
   }, [publicClient, deployment, recordsKey]);
 
-  const firstShare = records[0]?.sharePrice1e18;
-  const points: NavPoint[] =
-    firstShare && firstShare > 0n
-      ? records.map((record, index) => ({
-          timestamp: Number(record.timestamp),
-          keel: Number((record.sharePrice1e18 * 100n) / firstShare),
-          hodl: hodlValues[index],
-          mode: record.mode,
-          oracleValued: record.oracleValued,
-        }))
-      : [];
+  const navSeries = useMemo(() => buildNavSeries(records, hodlValues), [records, hodlValues]);
+  const points = navSeries?.points ?? [];
 
   const windowKey =
     points.length >= 2 ? `${points[0].timestamp}:${points[points.length - 1].timestamp}` : '';
@@ -174,8 +165,11 @@ export function PerformancePage({ deployment }: Props) {
     };
   }, [windowKey]);
 
-  const last = points.at(-1);
-  const lastHodl = [...points].reverse().find((point) => point.hodl !== undefined)?.hodl;
+  const last = points.length >= 2 ? points.at(-1) : undefined;
+  const lastHodl =
+    points.length >= 2
+      ? [...points].reverse().find((point) => point.hodl !== undefined)?.hodl
+      : undefined;
   const maxDrawdown = points.reduce(
     (result, point) => {
       result.peak = Math.max(result.peak, point.keel);
@@ -188,7 +182,9 @@ export function PerformancePage({ deployment }: Props) {
   const hodlPoints = points.flatMap((point) =>
     point.hodl === undefined ? [] : [{ timestamp: point.timestamp, value: point.hodl }],
   );
-  const keelMetrics = calculateMetrics(points.map((point) => ({ timestamp: point.timestamp, value: point.keel })));
+  const keelMetrics = calculateMetrics(
+    points.map((point) => ({ timestamp: point.timestamp, value: point.keel })),
+  );
   const hodlMetrics = calculateMetrics(hodlPoints);
 
   const benchmarkRows = [
@@ -207,7 +203,10 @@ export function PerformancePage({ deployment }: Props) {
       detail: 'First deposit valued by the same oracle at epoch blocks',
       quality: hodlMetrics ? 'LIVE' : 'UNAVAILABLE',
       metrics: hodlMetrics,
-      source: hodlStatus === 'live' ? 'Oracle adapter at epoch blocks' : 'Historical oracle reads unavailable',
+      source:
+        hodlStatus === 'live'
+          ? 'Oracle adapter at epoch blocks'
+          : 'Historical oracle reads unavailable',
       sourceUrl: undefined as string | undefined,
     },
     ...REFERENCE_BENCHMARKS.map((definition) => {
@@ -224,6 +223,39 @@ export function PerformancePage({ deployment }: Props) {
     }),
   ];
 
+  const nextEpochAt =
+    reads.lastEpochTimestamp.data !== undefined && reads.epochInterval.data !== undefined
+      ? reads.lastEpochTimestamp.data + BigInt(reads.epochInterval.data)
+      : undefined;
+
+  const emptyState =
+    epochCount === 0n ? (
+      <EmptyState
+        title="No epochs closed yet"
+        body="Epochs are manual in Keel: no keeper is configured. closeEpoch() is permissionless, and the first close is eligible immediately. After that, each close must wait for the configured interval."
+      >
+        <Link className="textLink" to="/app/transact">
+          Close the first epoch →
+        </Link>
+      </EmptyState>
+    ) : epochCount === 1n ? (
+      <EmptyState
+        title="First epoch recorded"
+        body={`The next close is eligible after ${
+          nextEpochAt ? formatUnixTimestamp(nextEpochAt) : 'the configured interval'
+        }. The chart starts once two epochs exist.`}
+      >
+        <Link className="textLink" to="/app/transact">
+          Open transactions →
+        </Link>
+      </EmptyState>
+    ) : (
+      <EmptyState
+        title="No comparable epoch series yet"
+        body="Epochs exist, but the first funded share-price mark is still missing. This happens when epochs close before the first deposit. The chart will start at the first epoch with a positive share price."
+      />
+    );
+
   return (
     <div className="page">
       <header className="pageHeader">
@@ -237,13 +269,29 @@ export function PerformancePage({ deployment }: Props) {
         <Metric label="Epochs closed" value={formatInteger(epochCount)} status="live" />
         <Metric
           label="Epoch interval"
-          value={reads.epochInterval.data === undefined ? '—' : `${formatInteger(reads.epochInterval.data)}s`}
+          value={
+            reads.epochInterval.data === undefined
+              ? '—'
+              : `${formatInteger(reads.epochInterval.data)}s`
+          }
           status="live"
+        />
+        <Metric
+          label="Next close"
+          value={
+            epochCount === 0n
+              ? 'Eligible now'
+              : nextEpochAt === undefined
+                ? '—'
+                : formatUnixTimestamp(nextEpochAt)
+          }
+          hint="Manual, permissionless close"
+          status={nextEpochAt === undefined && epochCount > 0n ? 'unavailable' : 'live'}
         />
         <Metric
           label="Keel total return"
           value={last ? `${(last.keel - 100).toFixed(2)}%` : '—'}
-          hint="From first available epoch"
+          hint="From first funded epoch"
           status={last ? 'live' : 'unavailable'}
         />
         <Metric
@@ -255,15 +303,12 @@ export function PerformancePage({ deployment }: Props) {
       </section>
 
       {points.length < 2 ? (
-        <EmptyState
-          title="Awaiting the second daily epoch"
-          body="Keel stores a minimal on-chain snapshot once per epoch. Until at least two epochs close, the dashboard cannot present a completed performance record. The overview shows a clearly labelled live mark instead."
-        />
+        emptyState
       ) : (
         <section className="panel">
           <div className="panelHeader">
             <h2>Normalized NAV</h2>
-            <span className="panelStatus">100 at first epoch</span>
+            <span className="panelStatus">100 at first funded epoch</span>
           </div>
           <NavChart points={points} />
           <dl className="definitionGrid">
@@ -273,11 +318,17 @@ export function PerformancePage({ deployment }: Props) {
             </div>
             <div>
               <dt>Oracle-valued epochs</dt>
-              <dd>{records.filter((record) => record.oracleValued).length} / {records.length}</dd>
+              <dd>
+                {records.filter((record) => record.oracleValued).length} / {records.length}
+              </dd>
             </div>
             <div>
               <dt>HODL source</dt>
-              <dd>{hodlStatus === 'live' ? 'first deposit + oracle at epoch blocks' : hodlStatus}</dd>
+              <dd>
+                {hodlStatus === 'live'
+                  ? 'first deposit + oracle at epoch blocks'
+                  : hodlStatus}
+              </dd>
             </div>
           </dl>
         </section>
@@ -295,8 +346,8 @@ export function PerformancePage({ deployment }: Props) {
         <div className="tableScroll">
           <table className="benchmarkTable">
             <caption>
-              All rows use the same calendar window and normalized starting value. Missing inputs stay
-              unavailable; no benchmark value is inferred from Sepolia state.
+              All rows use the same calendar window and normalized starting value. Missing inputs
+              stay unavailable; no benchmark value is inferred from Sepolia state.
             </caption>
             <thead>
               <tr>
@@ -338,9 +389,12 @@ export function PerformancePage({ deployment }: Props) {
           </table>
         </div>
         <p className="sectionNote">
-          Returns are share-price total returns, not user IRR. Gas and strategy fees are not deducted
-          unless the named source supplies them. Yearn and Gauntlet rows are mainnet historical
-          references and are never presented as live Sepolia performance.
+          Returns are share-price total returns, not user IRR. Annualized return is blank until the
+          window reaches 30 days; total return is shown from the first funded epoch. Gas and strategy
+          fees are not deducted unless the named source supplies them. Yearn and Gauntlet rows are
+          mainnet historical references and are never presented as live Sepolia performance. External
+          rows remain UNAVAILABLE until their VITE_* series URLs are configured; no synthetic series
+          is bundled. Epochs are closed manually; there is no keeper.
         </p>
       </section>
     </div>

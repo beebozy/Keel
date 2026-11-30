@@ -34,6 +34,21 @@ describe('calculateMetrics', () => {
     ).toBeUndefined();
   });
 
+  it('does not annualize a short epoch window', () => {
+    const short = calculateMetrics([
+      { timestamp: DAY * 10, value: 100 },
+      { timestamp: DAY * 12, value: 101 },
+    ]);
+    const long = calculateMetrics([
+      { timestamp: DAY * 10, value: 100 },
+      { timestamp: DAY * 50, value: 105 },
+    ]);
+
+    expect(short?.totalReturnPct).toBeCloseTo(1);
+    expect(short?.annualizedReturnPct).toBeUndefined();
+    expect(long?.annualizedReturnPct).toBeGreaterThan(0);
+  });
+
   it('only reports volatility when multiple return intervals exist', () => {
     const two = calculateMetrics([
       { timestamp: 0, value: 100 },
