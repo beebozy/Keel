@@ -6,6 +6,10 @@ import {
   formatMetricPercent,
   normalizeSeries,
   parseNormalizedSeries,
+  parsePackSeries,
+  referenceWindow,
+  REFERENCE_BENCHMARKS,
+  type BenchmarkDefinition,
 } from './benchmarks';
 
 const DAY = 86_400;
@@ -99,5 +103,55 @@ describe('series helpers', () => {
     expect(formatMetricPercent(undefined)).toBe('—');
     expect(formatMetricPercent(Number.NaN)).toBe('—');
     expect(formatMetricPercent(0)).toBe('0.00%');
+  });
+});
+
+describe('reference pack', () => {
+  const definition = REFERENCE_BENCHMARKS.find(
+    (entry) => entry.id === 'yearn-wbtc',
+  ) as BenchmarkDefinition;
+
+  it('anchors the reference window to the latest completed UTC day', () => {
+    const anchor = 1_700_000_000 + 12_345;
+    const window = referenceWindow(anchor);
+    expect(window.to).toBe(Math.floor(anchor / DAY) * DAY);
+    expect(window.to - window.from).toBe(30 * DAY);
+  });
+
+  it('parses a pack row and filters it to the shared window', () => {
+    const series = parsePackSeries(
+      definition,
+      {
+        quality: 'HISTORICAL',
+        sourceLabel: 'Yearn test',
+        sourceUrl: 'https://example.com/yearn',
+        note: 'test note',
+        points: [
+          { timestamp: DAY, value: 99 },
+          { timestamp: DAY * 2, value: 100 },
+          { timestamp: DAY * 3, value: 101 },
+        ],
+      },
+      DAY * 2,
+      DAY * 3,
+    );
+
+    expect(series).toMatchObject({
+      points: [
+        { timestamp: DAY * 2, value: 100 },
+        { timestamp: DAY * 3, value: 101 },
+      ],
+      quality: 'HISTORICAL',
+      sourceLabel: 'Yearn test',
+      sourceUrl: 'https://example.com/yearn',
+      note: 'test note',
+    });
+  });
+
+  it('does not claim a row with fewer than two in-window points', () => {
+    expect(
+      parsePackSeries(definition, { points: [{ timestamp: DAY, value: 100 }] }, 0, DAY * 2),
+    ).toBeUndefined();
+    expect(parsePackSeries(definition, undefined, 0, DAY * 2)).toBeUndefined();
   });
 });

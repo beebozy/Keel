@@ -1,0 +1,562 @@
+{
+  "version": 1,
+  "generatedAt": "2026-11-30T19:01:17.234Z",
+  "window": {
+    "from": 1793404800,
+    "to": 1795996800,
+    "label": "2026-10-31 UTC → 2026-11-30 UTC"
+  },
+  "methodology": "External rows share one 30-day reference window ending at the latest completed UTC day. Values are normalized to 100 at the window open. Yearn and Morpho use reported share prices. Aave is compounded from reported supply APY. Passive LP is a modelled CLMM position from real BTC/ETH daily opens. Keel and HODL rows are not taken from this pack; they use Sepolia epoch marks.",
+  "series": {
+    "passive-lp": {
+      "quality": "SIMULATED",
+      "sourceLabel": "Modelled CLMM · Binance BTC/ETH daily opens",
+      "sourceUrl": "https://www.binance.com/en/trade/ETH_BTC",
+      "note": "WBTC/WETH CLMM, ±1200 ticks around 2026-10-31 UTC open, no rebalancing.",
+      "assumptions": [
+        "Prices: Binance BTCUSDT and ETHUSDT daily opens, converted to WETH per WBTC.",
+        "Range: 2400 ticks wide, centred on the window open.",
+        "Fees: zero. No swap volume is indexed for the Sepolia pool in this pack.",
+        "Gas: excluded. Mark-to-market only, no entry or exit cost."
+      ],
+      "points": [
+        {
+          "timestamp": 1793404800,
+          "value": 100
+        },
+        {
+          "timestamp": 1793491200,
+          "value": 100.3622814718
+        },
+        {
+          "timestamp": 1793577600,
+          "value": 101.2993132861
+        },
+        {
+          "timestamp": 1793664000,
+          "value": 99.7914051784
+        },
+        {
+          "timestamp": 1793750400,
+          "value": 100.6755639981
+        },
+        {
+          "timestamp": 1793836800,
+          "value": 105.7017536577
+        },
+        {
+          "timestamp": 1793923200,
+          "value": 98.9668612096
+        },
+        {
+          "timestamp": 1794009600,
+          "value": 98.8012731973
+        },
+        {
+          "timestamp": 1794096000,
+          "value": 98.8488075395
+        },
+        {
+          "timestamp": 1794182400,
+          "value": 95.653846968
+        },
+        {
+          "timestamp": 1794268800,
+          "value": 96.1303012136
+        },
+        {
+          "timestamp": 1794355200,
+          "value": 93.0508511461
+        },
+        {
+          "timestamp": 1794441600,
+          "value": 93.2364574026
+        },
+        {
+          "timestamp": 1794528000,
+          "value": 91.0156834825
+        },
+        {
+          "timestamp": 1794614400,
+          "value": 86.9831972083
+        },
+        {
+          "timestamp": 1794700800,
+          "value": 80.4011795077
+        },
+        {
+          "timestamp": 1794787200,
+          "value": 82.9069762741
+        },
+        {
+          "timestamp": 1794873600,
+          "value": 82.269379967
+        },
+        {
+          "timestamp": 1794960000,
+          "value": 82.4193293505
+        },
+        {
+          "timestamp": 1795046400,
+          "value": 80.1792216096
+        },
+        {
+          "timestamp": 1795132800,
+          "value": 79.094311641
+        },
+        {
+          "timestamp": 1795219200,
+          "value": 73.7951457927
+        },
+        {
+          "timestamp": 1795305600,
+          "value": 76.2328249541
+        },
+        {
+          "timestamp": 1795392000,
+          "value": 77.8324880523
+        },
+        {
+          "timestamp": 1795478400,
+          "value": 77.4344961863
+        },
+        {
+          "timestamp": 1795564800,
+          "value": 75.8981205501
+        },
+        {
+          "timestamp": 1795651200,
+          "value": 76.5467677396
+        },
+        {
+          "timestamp": 1795737600,
+          "value": 76.5162174724
+        },
+        {
+          "timestamp": 1795824000,
+          "value": 75.412172757
+        },
+        {
+          "timestamp": 1795910400,
+          "value": 74.7253374144
+        },
+        {
+          "timestamp": 1795996800,
+          "value": 75.2488778264
+        }
+      ]
+    },
+    "lending": {
+      "quality": "REFERENCE",
+      "sourceLabel": "Aave V3 · WBTC supply APY history · api.v3.aave.com",
+      "sourceUrl": "https://app.aave.com/reserve-overview/?underlyingAsset=0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599&marketName=proto_mainnet_v3",
+      "note": "Index compounded from Aave V3 Ethereum WBTC supply APY, converted to USD. Model, not a vault share price.",
+      "assumptions": [
+        "The index starts at 100 on the window open.",
+        "Each Aave APY sample is compounded over the interval since the previous sample.",
+        "The WBTC-denominated index is multiplied by BTC/USD to match the oracle denomination.",
+        "Rewards are excluded; the API supplies the base supply rate."
+      ],
+      "points": [
+        {
+          "timestamp": 1793404800,
+          "value": 100
+        },
+        {
+          "timestamp": 1793491200,
+          "value": 100.2756495418
+        },
+        {
+          "timestamp": 1793577600,
+          "value": 101.2734650331
+        },
+        {
+          "timestamp": 1793664000,
+          "value": 99.285592033
+        },
+        {
+          "timestamp": 1793750400,
+          "value": 100.1100160356
+        },
+        {
+          "timestamp": 1793836800,
+          "value": 104.0523927449
+        },
+        {
+          "timestamp": 1793923200,
+          "value": 98.3446696126
+        },
+        {
+          "timestamp": 1794009600,
+          "value": 98.0292909893
+        },
+        {
+          "timestamp": 1794096000,
+          "value": 98.0597772445
+        },
+        {
+          "timestamp": 1794182400,
+          "value": 96.7464132915
+        },
+        {
+          "timestamp": 1794268800,
+          "value": 97.4146103523
+        },
+        {
+          "timestamp": 1794355200,
+          "value": 95.3823375622
+        },
+        {
+          "timestamp": 1794441600,
+          "value": 95.6655859785
+        },
+        {
+          "timestamp": 1794528000,
+          "value": 92.3629662255
+        },
+        {
+          "timestamp": 1794614400,
+          "value": 88.2967399273
+        },
+        {
+          "timestamp": 1794700800,
+          "value": 82.9147249436
+        },
+        {
+          "timestamp": 1794787200,
+          "value": 84.467090165
+        },
+        {
+          "timestamp": 1794873600,
+          "value": 83.8619826493
+        },
+        {
+          "timestamp": 1794960000,
+          "value": 83.9453314398
+        },
+        {
+          "timestamp": 1795046400,
+          "value": 81.5165123811
+        },
+        {
+          "timestamp": 1795132800,
+          "value": 80.1186917513
+        },
+        {
+          "timestamp": 1795219200,
+          "value": 76.1956357035
+        },
+        {
+          "timestamp": 1795305600,
+          "value": 77.8297270438
+        },
+        {
+          "timestamp": 1795392000,
+          "value": 79.1937386737
+        },
+        {
+          "timestamp": 1795478400,
+          "value": 79.1935272791
+        },
+        {
+          "timestamp": 1795564800,
+          "value": 77.3337099237
+        },
+        {
+          "timestamp": 1795651200,
+          "value": 78.1428322092
+        },
+        {
+          "timestamp": 1795737600,
+          "value": 78.2968817134
+        },
+        {
+          "timestamp": 1795824000,
+          "value": 77.4514816681
+        },
+        {
+          "timestamp": 1795910400,
+          "value": 76.7409163671
+        },
+        {
+          "timestamp": 1795996800,
+          "value": 77.567719795
+        }
+      ]
+    },
+    "yearn-wbtc": {
+      "quality": "HISTORICAL",
+      "sourceLabel": "Yearn Kong · pricePerShare · kong.yearn.fi",
+      "sourceUrl": "https://yearn.fi/vaults/1/0xA696a63cc78DfFa1a63E9E50587C197387FF6C7E",
+      "note": "Mainnet yvWBTC pricePerShare converted to USD at the daily BTC open. Historical reference only.",
+      "assumptions": [
+        "Daily samples from Yearn Kong.",
+        "PPS is WBTC-denominated; the pack multiplies by BTC/USD to match the oracle denomination.",
+        "No management or performance fee is re-applied by this pack."
+      ],
+      "points": [
+        {
+          "timestamp": 1793404800,
+          "value": 100
+        },
+        {
+          "timestamp": 1793491200,
+          "value": 100.2756409693
+        },
+        {
+          "timestamp": 1793577600,
+          "value": 101.273446802
+        },
+        {
+          "timestamp": 1793664000,
+          "value": 99.2855643544
+        },
+        {
+          "timestamp": 1793750400,
+          "value": 100.1099797903
+        },
+        {
+          "timestamp": 1793836800,
+          "value": 104.0523461924
+        },
+        {
+          "timestamp": 1793923200,
+          "value": 98.3446160957
+        },
+        {
+          "timestamp": 1794009600,
+          "value": 98.0292304026
+        },
+        {
+          "timestamp": 1794096000,
+          "value": 98.059822697
+        },
+        {
+          "timestamp": 1794182400,
+          "value": 96.746816086
+        },
+        {
+          "timestamp": 1794268800,
+          "value": 97.4153798896
+        },
+        {
+          "timestamp": 1794355200,
+          "value": 95.3834431347
+        },
+        {
+          "timestamp": 1794441600,
+          "value": 95.6669397917
+        },
+        {
+          "timestamp": 1794528000,
+          "value": 92.3642646039
+        },
+        {
+          "timestamp": 1794614400,
+          "value": 88.2979750321
+        },
+        {
+          "timestamp": 1794700800,
+          "value": 82.9158759864
+        },
+        {
+          "timestamp": 1794787200,
+          "value": 84.4682574076
+        },
+        {
+          "timestamp": 1794873600,
+          "value": 83.8631331736
+        },
+        {
+          "timestamp": 1794960000,
+          "value": 83.9464755719
+        },
+        {
+          "timestamp": 1795046400,
+          "value": 81.5176159605
+        },
+        {
+          "timestamp": 1795132800,
+          "value": 80.1197695445
+        },
+        {
+          "timestamp": 1795219200,
+          "value": 76.1966536306
+        },
+        {
+          "timestamp": 1795305600,
+          "value": 77.8307617864
+        },
+        {
+          "timestamp": 1795392000,
+          "value": 79.1947826663
+        },
+        {
+          "timestamp": 1795478400,
+          "value": 79.194562936
+        },
+        {
+          "timestamp": 1795564800,
+          "value": 77.3347142427
+        },
+        {
+          "timestamp": 1795651200,
+          "value": 78.143838643
+        },
+        {
+          "timestamp": 1795737600,
+          "value": 78.2978824864
+        },
+        {
+          "timestamp": 1795824000,
+          "value": 77.452463816
+        },
+        {
+          "timestamp": 1795910400,
+          "value": 76.7418819784
+        },
+        {
+          "timestamp": 1795996800,
+          "value": 77.5686882027
+        }
+      ]
+    },
+    "gauntlet-wbtc-core": {
+      "quality": "REFERENCE",
+      "sourceLabel": "Morpho Vault V1 · share_price_ray · api.morpho.org",
+      "sourceUrl": "https://app.morpho.org/ethereum/vault/0x443df5eEE3196e9b2Dd77CaBd3eA76C3dee8f9b2/gauntlet-wbtc-core",
+      "note": "Mainnet Gauntlet WBTC Core share price converted to USD at the daily BTC open. Historical reference only.",
+      "assumptions": [
+        "Daily samples from the Morpho Read API.",
+        "Share price is WBTC-denominated; the pack multiplies by BTC/USD to match the oracle denomination.",
+        "Curator fees are already reflected in share price."
+      ],
+      "points": [
+        {
+          "timestamp": 1793404800,
+          "value": 100
+        },
+        {
+          "timestamp": 1793491200,
+          "value": 100.2756410038
+        },
+        {
+          "timestamp": 1793577600,
+          "value": 101.2734468369
+        },
+        {
+          "timestamp": 1793664000,
+          "value": 99.2855644465
+        },
+        {
+          "timestamp": 1793750400,
+          "value": 100.1099798831
+        },
+        {
+          "timestamp": 1793836800,
+          "value": 104.0523462889
+        },
+        {
+          "timestamp": 1793923200,
+          "value": 98.3446162261
+        },
+        {
+          "timestamp": 1794009600,
+          "value": 98.0292305325
+        },
+        {
+          "timestamp": 1794096000,
+          "value": 98.0597079501
+        },
+        {
+          "timestamp": 1794182400,
+          "value": 96.7463354708
+        },
+        {
+          "timestamp": 1794268800,
+          "value": 97.4145250614
+        },
+        {
+          "timestamp": 1794355200,
+          "value": 95.3822448464
+        },
+        {
+          "timestamp": 1794441600,
+          "value": 95.6654857828
+        },
+        {
+          "timestamp": 1794528000,
+          "value": 92.3628607913
+        },
+        {
+          "timestamp": 1794614400,
+          "value": 88.2966330216
+        },
+        {
+          "timestamp": 1794700800,
+          "value": 82.9146157765
+        },
+        {
+          "timestamp": 1794787200,
+          "value": 84.4669736036
+        },
+        {
+          "timestamp": 1794873600,
+          "value": 83.8618585667
+        },
+        {
+          "timestamp": 1794960000,
+          "value": 83.9451996983
+        },
+        {
+          "timestamp": 1795046400,
+          "value": 81.5163770023
+        },
+        {
+          "timestamp": 1795132800,
+          "value": 80.1185518317
+        },
+        {
+          "timestamp": 1795219200,
+          "value": 76.1954955731
+        },
+        {
+          "timestamp": 1795305600,
+          "value": 77.8295789543
+        },
+        {
+          "timestamp": 1795392000,
+          "value": 79.1935791045
+        },
+        {
+          "timestamp": 1795478400,
+          "value": 79.1933593776
+        },
+        {
+          "timestamp": 1795564800,
+          "value": 77.3335389493
+        },
+        {
+          "timestamp": 1795651200,
+          "value": 78.1426510529
+        },
+        {
+          "timestamp": 1795737600,
+          "value": 78.2966925553
+        },
+        {
+          "timestamp": 1795824000,
+          "value": 77.4512867331
+        },
+        {
+          "timestamp": 1795910400,
+          "value": 76.7407156946
+        },
+        {
+          "timestamp": 1795996800,
+          "value": 77.5675093534
+        }
+      ]
+    }
+  }
+}

@@ -20,16 +20,28 @@ cp .env.example .env.local
 `VITE_SEPOLIA_RPC_URL` is optional; without it the app uses the public Sepolia RPC from wagmi.
 No `.env` file is required for the app to run.
 
-The benchmark series URLs are also optional. When they are blank, the corresponding
-passive-LP, lending, Yearn, and Gauntlet rows stay `UNAVAILABLE`. There are no bundled
-synthetic series and no fallback performance values.
+The benchmark scorecard also works without a `.env`. It loads the checked-in pack at
+`public/benchmarks/reference-pack.json`, which is generated from public sources:
+
+- Yearn Kong pricePerShare for yvWBTC
+- Morpho Vault V1 share price for Gauntlet WBTC Core
+- Aave V3 WBTC supply APY history
+- Binance BTC/ETH daily opens for the simulated passive-LP CLMM
+
+External rows share one 30-day reference window and are normalized to 100. The passive-LP
+row is labelled `SIMULATED` with zero fees and gas because no Sepolia swap volume is indexed.
+Keel and HODL use Sepolia epoch marks and show a return once two epochs exist.
+
+Individual `VITE_*_SERIES_URL` values override a row; `VITE_BENCHMARK_PACK_URL` replaces the
+whole pack. There are no inferred or unlabelled performance values.
 
 ## Commands
 
 ```bash
-npm run build   # typecheck + production build
-npm run test    # vitest
-npm run abis    # regenerate contract ABIs with Foundry (run from repo root)
+npm run build             # typecheck + production build
+npm run test              # vitest
+npm run benchmarks:refresh # regenerate the checked-in reference pack
+npm run abis              # regenerate contract ABIs with Foundry (run from repo root)
 ```
 
 ## Implemented
@@ -45,8 +57,9 @@ npm run abis    # regenerate contract ABIs with Foundry (run from repo root)
 - mock-oracle-only negative-path controls, hidden on the Chainlink deployment
 - epoch records, normalized NAV chart, oracle-valued HODL counterfactual,
   and a benchmark scorecard with quality labels
-- normalized external series adapters for passive LP, lending, WBTC yVault,
-  and Gauntlet WBTC Core; unconfigured rows remain `UNAVAILABLE`
+- checked-in normalized benchmark pack for passive LP, Aave WBTC lending,
+  Yearn yvWBTC, and Gauntlet WBTC Core
+- optional per-row `VITE_*` series overrides for live or custom data sources
 
 No fake or unlabelled performance data is rendered. First-deposit share estimates are
 intentionally unavailable because liquidity-unit share math cannot be derived from token

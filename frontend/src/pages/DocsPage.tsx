@@ -42,10 +42,11 @@ export function DocsPage() {
 
         <h2>Reading performance</h2>
         <p>
-          The performance page uses epoch snapshots only. Keel and HODL are labelled `LIVE` when
-          their inputs are available. Passive LP, lending, Yearn, and Gauntlet references are shown as
-          `UNAVAILABLE` until an explicitly configured normalized series covers the same window. No
-          headline APY or generic curator return is substituted for measured data.
+          Keel and HODL use Sepolia epoch snapshots. External rows use one common 30-day reference
+          window and normalize every series to 100 at the window open. Yearn and Gauntlet use reported
+          mainnet share prices; Aave uses its reported WBTC supply APY; Passive LP is a labelled
+          simulation built from real BTC/ETH daily opens. No headline APY or generic curator return
+          is substituted for measured data, and no benchmark value is inferred from Sepolia state.
         </p>
 
         <h2>Continue</h2>

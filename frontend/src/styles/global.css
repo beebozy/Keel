@@ -452,7 +452,8 @@ h3 {
   color: var(--healthy);
 }
 
-.statusReference {
+.statusReference,
+.statusPending {
   color: var(--accent);
 }
 
@@ -1042,6 +1043,11 @@ h3 {
 .qualitySIMULATED {
   border-color: var(--watch);
   color: var(--watch);
+}
+
+.qualityPENDING {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .qualityUNAVAILABLE,

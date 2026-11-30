@@ -3,12 +3,18 @@ export type BenchmarkQuality =
   | 'HISTORICAL'
   | 'REFERENCE'
   | 'SIMULATED'
+  | 'PENDING'
   | 'UNAVAILABLE'
   | 'STALE';
 
 export type SeriesPoint = {
   timestamp: number;
   value: number;
+};
+
+export type BenchmarkWindow = {
+  from: number;
+  to: number;
 };
 
 export type BenchmarkMetrics = {
@@ -24,6 +30,29 @@ export type BenchmarkMetrics = {
 // Keep the total return, but leave annualized return blank until the series is
 // long enough to support it.
 export const MIN_ANNUALIZATION_DAYS = 30;
+export const REFERENCE_WINDOW_DAYS = 30;
+
+const DAY_SECONDS = 86_400;
+
+/**
+ * External benchmarks use one common window so their columns are comparable.
+ * Anchor it to the latest completed UTC day containing the last epoch. Before
+ * the vault has enough epochs, this reference window is still useful context,
+ * but the page labels it separately from the Keel/HODL epoch marks.
+ */
+export function referenceWindow(
+  lastEpochTimestamp?: number,
+  days = REFERENCE_WINDOW_DAYS,
+): BenchmarkWindow {
+  const anchor =
+    lastEpochTimestamp && lastEpochTimestamp > 0
+      ? lastEpochTimestamp
+      : Math.floor(Date.now() / 1_000);
+  const to = Math.floor(anchor / DAY_SECONDS) * DAY_SECONDS;
+  return { from: to - days * DAY_SECONDS, to };
+}
+
+export const DEFAULT_BENCHMARK_PACK_URL = `${import.meta.env.BASE_URL || '/'}benchmarks/reference-pack.json`;
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
@@ -113,30 +142,33 @@ export type BenchmarkDefinition = {
 };
 
 /**
- * Reference benchmarks are never inferred from Sepolia state. Each adapter reads
- * a normalized external share-price series and is unavailable until configured.
+ * Reference benchmarks are never inferred from Sepolia state. The checked-in
+ * reference pack is generated from public sources by
+ * `npm run benchmarks:refresh`; individual VITE_* URLs can override one row.
  */
 export const REFERENCE_BENCHMARKS: BenchmarkDefinition[] = [
   {
     id: 'passive-lp',
     label: 'Passive LP',
-    detail: 'Same WBTC/WETH pool and starting range, no rebalancing. Fees and gas must be disclosed by the source.',
+    detail: 'Modelled WBTC/WETH CLMM with no rebalancing. Real daily prices; zero fees and gas assumed.',
     quality: 'SIMULATED',
-    source: 'normalized external series',
+    source: 'Bundled CLMM model',
     envKey: 'VITE_PASSIVE_LP_SERIES_URL',
   },
   {
     id: 'lending',
     label: 'WBTC lending proxy',
-    detail: 'Supply exchange rate over the same window. Uses a named market, not a generic lending APY.',
+    detail: 'Aave V3 Ethereum WBTC supply APY, compounded to a USD index. Named market, not a generic APY.',
     quality: 'REFERENCE',
-    source: 'normalized external series',
+    source: 'Aave V3 supply APY history',
+    sourceUrl:
+      'https://app.aave.com/reserve-overview/?underlyingAsset=0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599&marketName=proto_mainnet_v3',
     envKey: 'VITE_LENDING_SERIES_URL',
   },
   {
     id: 'yearn-wbtc',
     label: 'WBTC yVault (yvWBTC)',
-    detail: 'Yearn mainnet vault 0xA696…C7E, valued by pricePerShare. Historical reference only.',
+    detail: 'Yearn mainnet vault 0xA696…C7E, pricePerShare converted to USD. Historical reference only.',
     quality: 'HISTORICAL',
     source: 'Yearn Kong / vault pricePerShare',
     sourceUrl: 'https://yearn.fi/vaults/1/0xA696a63cc78DfFa1a63E9E50587C197387FF6C7E',
@@ -145,10 +177,11 @@ export const REFERENCE_BENCHMARKS: BenchmarkDefinition[] = [
   {
     id: 'gauntlet-wbtc-core',
     label: 'Gauntlet WBTC Core',
-    detail: 'Named Morpho vault 0x443d…9b2 curated by Gauntlet. Historical reference only.',
+    detail: 'Named Morpho vault 0x443d…9b2 curated by Gauntlet, share price converted to USD.',
     quality: 'REFERENCE',
     source: 'Morpho vault share price',
-    sourceUrl: 'https://app.morpho.org/ethereum/vault/0x443df5eEE3196e9b2Dd77CaBd3eA76C3dee8f9b2/gauntlet-wbtc-core',
+    sourceUrl:
+      'https://app.morpho.org/ethereum/vault/0x443df5eEE3196e9b2Dd77CaBd3eA76C3dee8f9b2/gauntlet-wbtc-core',
     envKey: 'VITE_GAUNTLET_WBTC_SERIES_URL',
   },
 ];
@@ -157,6 +190,31 @@ export type ExternalBenchmarkSeries = {
   definition: BenchmarkDefinition;
   points: SeriesPoint[];
   sourceLabel: string;
+  sourceUrl?: string;
+  quality: BenchmarkQuality;
+  note?: string;
+};
+
+type PackSeries = {
+  points?: unknown;
+  sourceLabel?: string;
+  sourceUrl?: string;
+  quality?: BenchmarkQuality;
+  note?: string;
+  assumptions?: string[];
+};
+
+export type ReferencePack = {
+  version?: number;
+  generatedAt?: string;
+  window?: Partial<BenchmarkWindow> & { label?: string };
+  methodology?: string;
+  series?: Record<string, PackSeries | undefined>;
+};
+
+export type ExternalBenchmarkResult = {
+  window: BenchmarkWindow;
+  series: Record<string, ExternalBenchmarkSeries | undefined>;
 };
 
 function readNumber(record: Record<string, unknown>, keys: string[]): number | undefined {
@@ -187,6 +245,49 @@ export function parseNormalizedSeries(payload: unknown): SeriesPoint[] {
   );
 }
 
+function hostLabel(url: string): string {
+  try {
+    return new URL(url, 'https://keel.local').host;
+  } catch {
+    return 'bundled reference pack';
+  }
+}
+
+function pointsInWindow(payload: unknown, from: number, to: number): SeriesPoint[] {
+  return parseNormalizedSeries(payload).filter(
+    (point) => point.timestamp >= from && point.timestamp <= to,
+  );
+}
+
+export function parsePackSeries(
+  definition: BenchmarkDefinition,
+  entry: PackSeries | undefined,
+  from: number,
+  to: number,
+): ExternalBenchmarkSeries | undefined {
+  if (!entry) return undefined;
+  const points = pointsInWindow({ points: entry.points }, from, to);
+  if (points.length < 2) return undefined;
+
+  return {
+    definition,
+    points,
+    sourceLabel: entry.sourceLabel ?? `${definition.source} · bundled reference pack`,
+    sourceUrl: entry.sourceUrl ?? definition.sourceUrl,
+    quality: entry.quality ?? definition.quality,
+    note: entry.note,
+  };
+}
+
+export async function loadReferencePack(
+  url = DEFAULT_BENCHMARK_PACK_URL,
+): Promise<ReferencePack | undefined> {
+  if (!url) return undefined;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Benchmark pack returned ${response.status}.`);
+  return (await response.json()) as ReferencePack;
+}
+
 export async function loadExternalBenchmark(
   definition: BenchmarkDefinition,
   from: number,
@@ -199,25 +300,47 @@ export async function loadExternalBenchmark(
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${definition.label}: source returned ${response.status}.`);
 
-  const allPoints = parseNormalizedSeries(await response.json());
-  const points = allPoints.filter((point) => point.timestamp >= from && point.timestamp <= to);
+  const points = pointsInWindow(await response.json(), from, to);
   if (points.length < 2) throw new Error(`${definition.label}: fewer than two points in window.`);
 
   return {
     definition,
     points,
-    sourceLabel: `${definition.source} · ${new URL(url).host}`,
+    sourceLabel: `${definition.source} · ${hostLabel(url)}`,
+    sourceUrl: definition.sourceUrl,
+    quality: definition.quality,
   };
 }
 
-export async function loadExternalBenchmarks(from: number, to: number) {
+export async function loadExternalBenchmarks(
+  from: number,
+  to: number,
+): Promise<ExternalBenchmarkResult> {
+  const env = import.meta.env as Record<string, string | undefined>;
+  const packUrl = env.VITE_BENCHMARK_PACK_URL || DEFAULT_BENCHMARK_PACK_URL;
+  const pack = await loadReferencePack(packUrl).catch(() => undefined);
+
+  const packWindow: BenchmarkWindow = {
+    from: Number(pack?.window?.from ?? from),
+    to: Number(pack?.window?.to ?? to),
+  };
+
   const entries = await Promise.allSettled(
-    REFERENCE_BENCHMARKS.map((definition) => loadExternalBenchmark(definition, from, to)),
+    REFERENCE_BENCHMARKS.map(async (definition) => {
+      const override = definition.envKey ? env[definition.envKey] : undefined;
+      if (override) return loadExternalBenchmark(definition, from, to);
+      return parsePackSeries(definition, pack?.series?.[definition.id], packWindow.from, packWindow.to);
+    }),
   );
 
-  return entries.reduce<Record<string, ExternalBenchmarkSeries | undefined>>((result, entry, index) => {
-    const definition = REFERENCE_BENCHMARKS[index];
-    result[definition.id] = entry.status === 'fulfilled' ? entry.value : undefined;
-    return result;
-  }, {});
+  const series = entries.reduce<Record<string, ExternalBenchmarkSeries | undefined>>(
+    (result, entry, index) => {
+      const definition = REFERENCE_BENCHMARKS[index];
+      result[definition.id] = entry.status === 'fulfilled' ? entry.value : undefined;
+      return result;
+    },
+    {},
+  );
+
+  return { window: packWindow, series };
 }

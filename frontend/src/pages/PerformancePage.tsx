@@ -13,7 +13,10 @@ import {
   calculateMetrics,
   formatMetricPercent,
   loadExternalBenchmarks,
+  referenceWindow,
   REFERENCE_BENCHMARKS,
+  type BenchmarkQuality,
+  type BenchmarkWindow,
   type ExternalBenchmarkSeries,
 } from '../lib/benchmarks';
 import { formatInteger, formatUnixTimestamp } from '../lib/format';
@@ -64,6 +67,10 @@ export function PerformancePage({ deployment }: Props) {
   const [externalSeries, setExternalSeries] = useState<
     Record<string, ExternalBenchmarkSeries | undefined>
   >({});
+  const [benchmarkWindow, setBenchmarkWindow] = useState<BenchmarkWindow | undefined>();
+  const [externalStatus, setExternalStatus] = useState<'idle' | 'loading' | 'live' | 'error'>(
+    'idle',
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -141,29 +148,38 @@ export function PerformancePage({ deployment }: Props) {
   const navSeries = useMemo(() => buildNavSeries(records, hodlValues), [records, hodlValues]);
   const points = navSeries?.points ?? [];
 
-  const windowKey =
-    points.length >= 2 ? `${points[0].timestamp}:${points[points.length - 1].timestamp}` : '';
+  const reference = useMemo(
+    () =>
+      referenceWindow(
+        reads.lastEpochTimestamp.data !== undefined
+          ? Number(reads.lastEpochTimestamp.data)
+          : undefined,
+      ),
+    [reads.lastEpochTimestamp.data],
+  );
 
   useEffect(() => {
-    if (!windowKey) {
-      setExternalSeries({});
-      return;
-    }
-
     let cancelled = false;
-    const [from, to] = windowKey.split(':').map(Number);
-    void loadExternalBenchmarks(from, to)
-      .then((series) => {
-        if (!cancelled) setExternalSeries(series);
+    setExternalStatus('loading');
+
+    void loadExternalBenchmarks(reference.from, reference.to)
+      .then((result) => {
+        if (cancelled) return;
+        setExternalSeries(result.series);
+        setBenchmarkWindow(result.window);
+        setExternalStatus('live');
       })
       .catch(() => {
-        if (!cancelled) setExternalSeries({});
+        if (cancelled) return;
+        setExternalSeries({});
+        setBenchmarkWindow(reference);
+        setExternalStatus('error');
       });
 
     return () => {
       cancelled = true;
     };
-  }, [windowKey]);
+  }, [reference.from, reference.to]);
 
   const last = points.length >= 2 ? points.at(-1) : undefined;
   const lastHodl =
@@ -187,41 +203,76 @@ export function PerformancePage({ deployment }: Props) {
   );
   const hodlMetrics = calculateMetrics(hodlPoints);
 
-  const benchmarkRows = [
+  const oracleValuedCount = records.filter((record) => record.oracleValued).length;
+  const keelQuality: BenchmarkQuality = records.length > 0 ? 'LIVE' : 'PENDING';
+  const hodlQuality: BenchmarkQuality =
+    hodlMetrics ? 'LIVE' : hodlStatus === 'unavailable' ? 'STALE' : 'PENDING';
+
+  type BenchmarkRow = {
+    id: string;
+    label: string;
+    detail: string;
+    quality: BenchmarkQuality;
+    metrics: ReturnType<typeof calculateMetrics>;
+    source: string;
+    sourceUrl?: string;
+  };
+
+  const benchmarkRows: BenchmarkRow[] = [
     {
       id: 'keel',
       label: 'Keel vault',
-      detail: `Epoch sharePrice1e18 · ${records.filter((record) => record.oracleValued).length}/${records.length} oracle-valued`,
-      quality: keelMetrics ? 'LIVE' : 'UNAVAILABLE',
+      detail:
+        records.length > 0
+          ? `Sepolia epoch marks · ${records.length} closed · ${oracleValuedCount}/${records.length} oracle-valued`
+          : 'Waiting for the first epoch mark',
+      quality: keelQuality,
       metrics: keelMetrics,
       source: 'Vault epoch records',
-      sourceUrl: undefined as string | undefined,
     },
     {
       id: 'hodl',
       label: 'HODL basket',
-      detail: 'First deposit valued by the same oracle at epoch blocks',
-      quality: hodlMetrics ? 'LIVE' : 'UNAVAILABLE',
+      detail:
+        hodlMetrics !== undefined
+          ? 'First deposit valued by the same oracle at epoch blocks'
+          : hodlStatus === 'live'
+            ? 'One epoch mark · total return unlocks at epoch 2'
+            : hodlStatus === 'loading'
+              ? 'Reading deposit and oracle history'
+              : 'Deposit history could not be read on this RPC',
+      quality: hodlQuality,
       metrics: hodlMetrics,
       source:
         hodlStatus === 'live'
           ? 'Oracle adapter at epoch blocks'
-          : 'Historical oracle reads unavailable',
-      sourceUrl: undefined as string | undefined,
+          : hodlStatus === 'loading'
+            ? 'Loading historical oracle marks'
+            : 'Deposit history not available',
     },
     ...REFERENCE_BENCHMARKS.map((definition) => {
       const series = externalSeries[definition.id];
       return {
         id: definition.id,
         label: definition.label,
-        detail: definition.detail,
-        quality: series ? definition.quality : 'UNAVAILABLE',
+        detail: series?.note ?? definition.detail,
+        quality: series?.quality ?? 'PENDING',
         metrics: series ? calculateMetrics(series.points) : undefined,
-        source: series?.sourceLabel ?? `Configure ${definition.envKey}`,
-        sourceUrl: definition.sourceUrl,
+        source:
+          series?.sourceLabel ??
+          (externalStatus === 'error'
+            ? 'Reference pack could not be loaded'
+            : 'Loading bundled reference pack'),
+        sourceUrl: series?.sourceUrl ?? definition.sourceUrl,
       };
     }),
   ];
+
+  const windowLabel = benchmarkWindow
+    ? `${formatUnixTimestamp(benchmarkWindow.from)} → ${formatUnixTimestamp(benchmarkWindow.to)}`
+    : externalStatus === 'error'
+      ? 'reference pack not loaded'
+      : 'loading reference window';
 
   const nextEpochAt =
     reads.lastEpochTimestamp.data !== undefined && reads.epochInterval.data !== undefined
@@ -286,19 +337,25 @@ export function PerformancePage({ deployment }: Props) {
                 : formatUnixTimestamp(nextEpochAt)
           }
           hint="Manual, permissionless close"
-          status={nextEpochAt === undefined && epochCount > 0n ? 'unavailable' : 'live'}
+          status={nextEpochAt === undefined && epochCount > 0n ? 'pending' : 'live'}
         />
         <Metric
           label="Keel total return"
           value={last ? `${(last.keel - 100).toFixed(2)}%` : '—'}
-          hint="From first funded epoch"
-          status={last ? 'live' : 'unavailable'}
+          hint={last ? 'From first funded epoch' : 'Unlocks at epoch 2'}
+          status={last ? 'live' : 'pending'}
         />
         <Metric
           label="HODL total return"
           value={lastHodl === undefined ? '—' : `${(lastHodl - 100).toFixed(2)}%`}
-          hint={hodlStatus === 'live' ? 'Same starting basket' : 'Historical oracle reads unavailable'}
-          status={lastHodl === undefined ? 'unavailable' : 'live'}
+          hint={
+            lastHodl === undefined
+              ? 'Unlocks at epoch 2'
+              : hodlStatus === 'live'
+                ? 'Same starting basket'
+                : 'Historical oracle reads pending'
+          }
+          status={lastHodl === undefined ? 'pending' : 'live'}
         />
       </section>
 
@@ -337,17 +394,14 @@ export function PerformancePage({ deployment }: Props) {
       <section className="panel">
         <div className="panelHeader">
           <h2>Benchmark scorecard</h2>
-          <span className="panelStatus">
-            {windowKey
-              ? `${formatUnixTimestamp(points[0].timestamp)} → ${formatUnixTimestamp(points[points.length - 1].timestamp)}`
-              : 'window unavailable'}
-          </span>
+          <span className="panelStatus">{windowLabel}</span>
         </div>
         <div className="tableScroll">
           <table className="benchmarkTable">
             <caption>
-              All rows use the same calendar window and normalized starting value. Missing inputs
-              stay unavailable; no benchmark value is inferred from Sepolia state.
+              External rows share one 30-day reference window ending at the latest completed UTC
+              day. Keel and HODL are Sepolia epoch marks; their return unlocks at epoch 2. No row is
+              filled by inference or a generic APY.
             </caption>
             <thead>
               <tr>
@@ -390,11 +444,12 @@ export function PerformancePage({ deployment }: Props) {
         </div>
         <p className="sectionNote">
           Returns are share-price total returns, not user IRR. Annualized return is blank until the
-          window reaches 30 days; total return is shown from the first funded epoch. Gas and strategy
-          fees are not deducted unless the named source supplies them. Yearn and Gauntlet rows are
-          mainnet historical references and are never presented as live Sepolia performance. External
-          rows remain UNAVAILABLE until their VITE_* series URLs are configured; no synthetic series
-          is bundled. Epochs are closed manually; there is no keeper.
+          window reaches 30 days. Yearn, Gauntlet and Aave rows are mainnet historical references,
+          converted to USD at the daily BTC open so the denomination matches the oracle. They are
+          never presented as live Sepolia performance. Passive LP is SIMULATED: a WBTC/WETH CLMM
+          model from real BTC/ETH daily opens, with zero fees and gas disclosed in the pack. Refresh
+          the bundled pack with `npm run benchmarks:refresh`; VITE_* URLs override individual rows.
+          Epochs are closed manually; there is no keeper.
         </p>
       </section>
     </div>

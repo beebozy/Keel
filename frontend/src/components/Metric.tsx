@@ -2,7 +2,7 @@ type Props = {
   label: string;
   value: string;
   hint?: string;
-  status?: 'live' | 'reference' | 'unavailable' | 'stale';
+  status?: 'live' | 'reference' | 'pending' | 'unavailable' | 'stale';
 };
 
 export function Metric({ label, value, hint, status = 'live' }: Props) {
