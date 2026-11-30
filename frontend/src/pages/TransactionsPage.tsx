@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { erc20Abi, type Address } from 'viem';
+import { erc20Abi, formatUnits, type Address } from 'viem';
 import { useAccount, useChainId, usePublicClient, useWriteContract } from 'wagmi';
 
 import { ConnectButton } from '../components/ConnectButton';
@@ -49,6 +49,7 @@ export function TransactionsPage({ deployment }: Props) {
   const amount0 = parseAmount(amount0Input, deployment.token0.decimals);
   const amount1 = parseAmount(amount1Input, deployment.token1.decimals);
   const withdrawShares = parseAmount(sharesInput, 18);
+  const shareBalance = tokens.shares.data;
   const slippageBps = Number.parseInt(slippageInput || '0', 10);
   const validSlippage = Number.isFinite(slippageBps) && slippageBps >= 0 && slippageBps <= 10_000;
 
@@ -313,7 +314,17 @@ export function TransactionsPage({ deployment }: Props) {
           </p>
 
           <div className="txField">
-            <label htmlFor="withdrawShares">Shares to redeem</label>
+            <div className="txFieldHeader">
+              <label htmlFor="withdrawShares">Shares to redeem</label>
+              <button
+                type="button"
+                className="txMax"
+                disabled={shareBalance === undefined || shareBalance === 0n}
+                onClick={() => setSharesInput(shareBalance ? formatUnits(shareBalance, 18) : '')}
+              >
+                Use max
+              </button>
+            </div>
             <div className="txInputRow">
               <input
                 id="withdrawShares"
@@ -348,8 +359,9 @@ export function TransactionsPage({ deployment }: Props) {
             </button>
           </div>
           <p className="txHelp">
-            Withdrawal returns both underlying tokens. Amounts depend on the vault position and idle
-            balances at execution time. No instant-liquidity guarantee is implied.
+            Withdrawal returns both underlying tokens in kind and is allowed in every mode. Use max
+            to redeem your full balance, then confirm “Withdraw in kind”. Amounts depend on the vault
+            position and idle balances at execution time. No instant-liquidity guarantee is implied.
           </p>
         </section>
       </div>

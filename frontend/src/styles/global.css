@@ -811,6 +811,35 @@ h3 {
   text-transform: uppercase;
 }
 
+.txFieldHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.txFieldHeader label {
+  margin-bottom: 0;
+}
+
+.txMax {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.txMax:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
 .txInputRow {
   display: grid;
   grid-template-columns: 1fr auto;
