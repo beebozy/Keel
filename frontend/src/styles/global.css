@@ -120,9 +120,17 @@ h3 {
 
 .primaryNav {
   display: flex;
+  align-items: center;
   justify-content: center;
-  gap: 22px;
+  gap: 20px;
   flex-wrap: wrap;
+}
+
+.navDivider {
+  flex: 0 0 auto;
+  width: 1px;
+  height: 14px;
+  background: var(--line-strong);
 }
 
 .navLink {
@@ -375,6 +383,45 @@ h3 {
 .performanceTeaser p {
   max-width: 720px;
   color: var(--ink-soft);
+}
+
+.teamSection {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
+  gap: clamp(32px, 6vw, 96px);
+  align-items: center;
+}
+
+.teamSection > div:first-child p {
+  max-width: 520px;
+  color: var(--ink-soft);
+}
+
+.teamCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  background: var(--paper-raised);
+}
+
+.teamName {
+  font-family: var(--serif);
+  font-size: 28px;
+  letter-spacing: -0.02em;
+}
+
+@media (max-width: 680px) {
+  .teamSection {
+    grid-template-columns: 1fr;
+  }
+
+  .teamCard {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 .emptyRule {
@@ -1062,8 +1109,17 @@ h3 {
   }
 
   .headerActions {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: end;
+  }
+
+  .primaryNav {
     grid-column: 1 / -1;
-    justify-content: space-between;
+    justify-content: flex-start;
+    gap: 18px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
   }
 
   .hero {
@@ -1088,10 +1144,21 @@ h3 {
   }
 
   .siteHeader {
+    grid-template-columns: 1fr;
     gap: var(--space-2);
   }
 
+  .headerActions {
+    grid-row: 2;
+    grid-column: 1;
+    justify-self: stretch;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+
   .primaryNav {
+    grid-row: 3;
+    grid-column: 1;
     justify-content: flex-start;
     gap: 14px;
     overflow-x: auto;
@@ -1104,6 +1171,10 @@ h3 {
 
   .fieldInline select {
     max-width: 150px;
+  }
+
+  .themeToggle span:last-child {
+    display: none;
   }
 
   .hero {
@@ -1147,6 +1218,12 @@ h3 {
 
   .siteFooter {
     flex-direction: column;
+  }
+}
+
+@media (max-width: 380px) {
+  .fieldInline select {
+    max-width: 124px;
   }
 }
 

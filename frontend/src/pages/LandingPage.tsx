@@ -98,6 +98,28 @@ export function LandingPage() {
           Open performance panel →
         </Link>
       </section>
+
+      <section className="section teamSection">
+        <div>
+          <p className="eyebrow">Team</p>
+          <h2>Built in the open.</h2>
+          <p>
+            The contracts, deployment records and benchmark generator are public. Read the code,
+            check the deployment, or reproduce the reference data.
+          </p>
+        </div>
+        <div className="teamCard">
+          <span className="teamName">Beebozy</span>
+          <a
+            className="textLink"
+            href="https://github.com/beebozy"
+            target="_blank"
+            rel="noreferrer noopener"
+          >
+            github.com/beebozy ↗
+          </a>
+        </div>
+      </section>
     </>
   );
 }

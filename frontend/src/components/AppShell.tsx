@@ -14,17 +14,44 @@ type Props = {
   children: ReactNode;
 };
 
-const links = [
-  { to: '/', label: 'Overview', end: true },
-  { to: '/app', label: 'Application' },
+// The primary links follow the order someone reads the vault: what it is,
+// where the capital sits, what can go wrong, how it performed, then how to act.
+// Controls and reference material sit behind a divider because they are not part
+// of that read path. The wordmark is the link back to the landing page.
+const primaryLinks = [
+  { to: '/app', label: 'Overview', end: true },
   { to: '/app/position', label: 'Position' },
   { to: '/app/risk', label: 'Risk' },
   { to: '/app/performance', label: 'Performance' },
   { to: '/app/transact', label: 'Transact' },
+];
+
+const secondaryLinks = [
   { to: '/app/controls', label: 'Controls' },
   { to: '/app/contracts', label: 'Contracts' },
   { to: '/docs', label: 'Docs' },
 ];
+
+function NavItems({
+  links,
+}: {
+  links: Array<{ to: string; label: string; end?: boolean }>;
+}) {
+  return (
+    <>
+      {links.map((link) => (
+        <NavLink
+          key={link.to}
+          to={link.to}
+          end={link.end}
+          className={({ isActive }) => (isActive ? 'navLink active' : 'navLink')}
+        >
+          {link.label}
+        </NavLink>
+      ))}
+    </>
+  );
+}
 
 export function AppShell({ deployment, deploymentId, onDeploymentChange, children }: Props) {
   const { theme, toggleTheme } = useTheme();
@@ -38,16 +65,9 @@ export function AppShell({ deployment, deploymentId, onDeploymentChange, childre
         </Link>
 
         <nav className="primaryNav" aria-label="Primary">
-          {links.map((link) => (
-            <NavLink
-              key={link.to}
-              to={link.to}
-              end={link.end}
-              className={({ isActive }) => (isActive ? 'navLink active' : 'navLink')}
-            >
-              {link.label}
-            </NavLink>
-          ))}
+          <NavItems links={primaryLinks} />
+          <span className="navDivider" aria-hidden="true" />
+          <NavItems links={secondaryLinks} />
         </nav>
 
         <div className="headerActions">
