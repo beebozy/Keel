@@ -3,6 +3,7 @@ import { NavLink, Link } from 'react-router-dom';
 
 import { ConnectButton } from './ConnectButton';
 import { DeploymentSelector } from './DeploymentSelector';
+import { KeelMark } from './KeelMark';
 import { ThemeToggle } from './ThemeToggle';
 import type { Deployment, DeploymentId } from '../config/deployments';
 import { useTheme } from '../hooks/useTheme';
@@ -61,7 +62,8 @@ export function AppShell({ deployment, deploymentId, onDeploymentChange, childre
       <a className="skipLink" href="#main-content">Skip to content</a>
       <header className="siteHeader">
         <Link to="/" className="wordmark" aria-label="Keel home">
-          KEEL<span className="wordmarkRule" />
+          <KeelMark className="wordmarkMark" />
+          KEEL
         </Link>
 
         <nav className="primaryNav" aria-label="Primary">

@@ -112,10 +112,10 @@ h3 {
   text-decoration: none;
 }
 
-.wordmarkRule {
-  width: 28px;
-  height: 1px;
-  background: var(--accent);
+.wordmarkMark {
+  width: 20px;
+  height: 20px;
+  color: var(--accent);
 }
 
 .primaryNav {
@@ -407,10 +407,35 @@ h3 {
   background: var(--paper-raised);
 }
 
+.teamIdentity {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .teamName {
   font-family: var(--serif);
   font-size: 28px;
   letter-spacing: -0.02em;
+}
+
+.teamRole {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.teamLinks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.teamLinks .textLink {
+  font-size: 12px;
 }
 
 @media (max-width: 680px) {
@@ -420,6 +445,10 @@ h3 {
 
   .teamCard {
     flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .teamLinks {
     align-items: flex-start;
   }
 }

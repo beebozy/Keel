@@ -109,15 +109,23 @@ export function LandingPage() {
           </p>
         </div>
         <div className="teamCard">
-          <span className="teamName">Beebozy</span>
-          <a
-            className="textLink"
-            href="https://github.com/beebozy"
-            target="_blank"
-            rel="noreferrer noopener"
-          >
-            github.com/beebozy ↗
-          </a>
+          <div className="teamIdentity">
+            <span className="teamName">Beebozy</span>
+            <span className="teamRole">Engineer</span>
+          </div>
+          <div className="teamLinks">
+            <a
+              className="textLink"
+              href="https://github.com/beebozy"
+              target="_blank"
+              rel="noreferrer noopener"
+            >
+              github.com/beebozy ↗
+            </a>
+            <a className="textLink" href="mailto:musahabeblai@gmail.com">
+              musahabeblai@gmail.com
+            </a>
+          </div>
         </div>
       </section>
     </>
