@@ -288,8 +288,9 @@ Behaviour:
 Primary headline:
 
 ```text
-Liquidity management,
-within defined limits.
+Managed liquidity.
+Hard limits.
+Easy exit.
 ```
 
 Alternative:
@@ -302,9 +303,9 @@ Constrained by design.
 Supporting copy:
 
 ```text
-Keel manages Uniswap v4 concentrated liquidity using validated inputs,
-enforceable risk limits, and conservative execution when conditions
-become unreliable.
+Deposit WBTC/WETH and receive KEEL shares. Keel keeps the Uniswap v4 range
+aligned with the market, steps back when price data becomes unreliable, and
+never blocks your withdrawal. The curator cannot move your funds.
 ```
 
 CTAs:

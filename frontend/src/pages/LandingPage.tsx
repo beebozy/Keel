@@ -15,15 +15,18 @@ export function LandingPage() {
     <>
       <section className="hero">
         <div className="heroCopy">
-          <p className="eyebrow">Uniswap v4 · constrained liquidity</p>
+          <p className="eyebrow">Uniswap v4 · managed WBTC/WETH liquidity</p>
           <h1>
-            Liquidity management,
+            Managed liquidity.
             <br />
-            within defined limits.
+            Hard limits.
+            <br />
+            Easy exit.
           </h1>
           <p className="heroLead">
-            Keel manages concentrated liquidity using validated inputs, enforceable risk limits
-            and conservative execution when conditions become unreliable.
+            Deposit WBTC/WETH and receive KEEL shares. Keel keeps the Uniswap v4 range aligned with
+            the market, steps back when price data becomes unreliable, and never blocks your
+            withdrawal. The curator cannot move your funds.
           </p>
           <div className="heroActions">
             <Link className="buttonPrimary" to="/app">

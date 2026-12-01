@@ -65,10 +65,10 @@ $ cast --help
 
 # Keel
 
-A Uniswap v4 hook that manages concentrated liquidity using only validated inputs.
-The curator cannot exceed the configured risk limits, the strategy steps down to
-simpler execution when an oracle or pool input becomes unreliable, and depositors
-can always exit in kind.
+Keel pools WBTC/WETH deposits into a managed Uniswap v4 concentrated-liquidity
+position. It uses only validated prices, enforces risk limits the curator
+cannot exceed, steps down when oracle or pool data becomes unreliable, and lets
+depositors redeem their shares for the underlying tokens at any time.
 
 ## Benchmark architecture (hybrid)
 
