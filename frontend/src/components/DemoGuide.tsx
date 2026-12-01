@@ -18,6 +18,9 @@ type Props = {
 export function DemoGuide({ deployment, mode, lastReasonLabel, epochCount, nextEpochAt }: Props) {
   const chainlink = deployment.oracleKind === 'chainlink';
   const performanceReady = epochCount !== undefined && epochCount >= 2n;
+  const closeEligible =
+    epochCount === 0n ||
+    (nextEpochAt !== undefined && BigInt(Math.floor(Date.now() / 1_000)) >= nextEpochAt);
 
   return (
     <section className="panel demoGuide" aria-labelledby="demo-guide-title">
@@ -86,9 +89,9 @@ export function DemoGuide({ deployment, mode, lastReasonLabel, epochCount, nextE
             Epochs are manual: call closeEpoch() yourself.{' '}
             {performanceReady
               ? 'Keel and HODL now have two or more funded epoch marks; compare normalized NAV first.'
-              : epochCount === 0n
-                ? 'The first close is eligible now.'
-                : `Next close ${formatUnixTimestamp(nextEpochAt)}. Keel/HODL unlock at epoch 2.`}{' '}
+              : closeEligible
+                ? 'The next close is eligible now. Keel/HODL unlock at the second funded mark.'
+                : `Next close ${formatUnixTimestamp(nextEpochAt)}. Keel/HODL unlock at the second funded mark.`}{' '}
             The scorecard rows are shared-window references with provenance tags, not live Sepolia
             returns.
           </p>

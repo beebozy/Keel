@@ -61,6 +61,11 @@ export function PerformancePage({ deployment }: Props) {
       .sort((a, b) => (a.epoch < b.epoch ? -1 : a.epoch > b.epoch ? 1 : 0));
   }, [epochReads.data, epochCount]);
 
+  // A total return needs two marks with a positive share price. Epochs closed
+  // before the first deposit have a zero share price and cannot be a base.
+  const firstFundedIndex = records.findIndex((record) => record.sharePrice1e18 > 0n);
+  const fundedMarks = firstFundedIndex >= 0 ? records.length - firstFundedIndex : 0;
+
   const recordsKey = records.map((record) => record.epoch.toString()).join(',');
   const [hodlValues, setHodlValues] = useState<Array<number | undefined>>([]);
   const [hodlStatus, setHodlStatus] = useState<'idle' | 'loading' | 'live' | 'unavailable'>('idle');
@@ -204,7 +209,7 @@ export function PerformancePage({ deployment }: Props) {
   const hodlMetrics = calculateMetrics(hodlPoints);
 
   const oracleValuedCount = records.filter((record) => record.oracleValued).length;
-  const keelQuality: BenchmarkQuality = records.length > 0 ? 'LIVE' : 'PENDING';
+  const keelQuality: BenchmarkQuality = keelMetrics ? 'LIVE' : 'PENDING';
   const hodlQuality: BenchmarkQuality =
     hodlMetrics ? 'LIVE' : hodlStatus === 'unavailable' ? 'STALE' : 'PENDING';
 
@@ -223,9 +228,15 @@ export function PerformancePage({ deployment }: Props) {
       id: 'keel',
       label: 'Keel vault',
       detail:
-        records.length > 0
-          ? `Sepolia epoch marks · ${records.length} closed · ${oracleValuedCount}/${records.length} oracle-valued`
-          : 'Waiting for the first epoch mark',
+        fundedMarks >= 2
+          ? `Sepolia epoch marks · ${fundedMarks} funded · ${oracleValuedCount}/${records.length} oracle-valued`
+          : fundedMarks === 1
+            ? 'One funded epoch mark · total return unlocks at mark 2'
+            : records.length > 0
+              ? 'No funded epoch mark yet · close an epoch after the first deposit'
+              : epochReads.isLoading
+                ? 'Reading epoch records'
+                : 'Waiting for the first epoch mark',
       quality: keelQuality,
       metrics: keelMetrics,
       source: 'Vault epoch records',
@@ -237,7 +248,7 @@ export function PerformancePage({ deployment }: Props) {
         hodlMetrics !== undefined
           ? 'First deposit valued by the same oracle at epoch blocks'
           : hodlStatus === 'live'
-            ? 'One epoch mark · total return unlocks at epoch 2'
+            ? 'One funded epoch mark · total return unlocks at mark 2'
             : hodlStatus === 'loading'
               ? 'Reading deposit and oracle history'
               : 'Deposit history could not be read on this RPC',
@@ -279,33 +290,20 @@ export function PerformancePage({ deployment }: Props) {
       ? reads.lastEpochTimestamp.data + BigInt(reads.epochInterval.data)
       : undefined;
 
-  const emptyState =
-    epochCount === 0n ? (
-      <EmptyState
-        title="No epochs closed yet"
-        body="Epochs are manual in Keel: no keeper is configured. closeEpoch() is permissionless, and the first close is eligible immediately. After that, each close must wait for the configured interval."
-      >
-        <Link className="textLink" to="/app/transact">
-          Close the first epoch →
-        </Link>
-      </EmptyState>
-    ) : epochCount === 1n ? (
-      <EmptyState
-        title="First epoch recorded"
-        body={`The next close is eligible after ${
-          nextEpochAt ? formatUnixTimestamp(nextEpochAt) : 'the configured interval'
-        }. The chart starts once two epochs exist.`}
-      >
-        <Link className="textLink" to="/app/transact">
-          Open transactions →
-        </Link>
-      </EmptyState>
-    ) : (
-      <EmptyState
-        title="No comparable epoch series yet"
-        body="Epochs exist, but the first funded share-price mark is still missing. This happens when epochs close before the first deposit. The chart will start at the first epoch with a positive share price."
-      />
-    );
+  const nowSeconds = BigInt(Math.floor(Date.now() / 1_000));
+  const epochReady =
+    epochCount === 0n || (nextEpochAt !== undefined && nowSeconds >= nextEpochAt);
+
+  const emptyState = (
+    <EmptyState
+      title="No epochs closed yet"
+      body="Epochs are manual in Keel: no keeper is configured. closeEpoch() is permissionless, and the first close is eligible immediately. After that, each close must wait for the configured interval."
+    >
+      <Link className="textLink" to="/app/transact">
+        Close the first epoch →
+      </Link>
+    </EmptyState>
+  );
 
   return (
     <div className="page">
@@ -330,19 +328,25 @@ export function PerformancePage({ deployment }: Props) {
         <Metric
           label="Next close"
           value={
-            epochCount === 0n
+            epochReady
               ? 'Eligible now'
               : nextEpochAt === undefined
                 ? '—'
                 : formatUnixTimestamp(nextEpochAt)
           }
-          hint="Manual, permissionless close"
-          status={nextEpochAt === undefined && epochCount > 0n ? 'pending' : 'live'}
+          hint={epochCount === 0n ? 'First close is permissionless' : 'Manual, permissionless close'}
+          status={epochCount > 0n && !epochReady ? 'pending' : 'live'}
         />
         <Metric
           label="Keel total return"
           value={last ? `${(last.keel - 100).toFixed(2)}%` : '—'}
-          hint={last ? 'From first funded epoch' : 'Unlocks at epoch 2'}
+          hint={
+            last
+              ? 'From first funded mark'
+              : epochReads.isLoading && records.length === 0
+                ? 'Reading epoch records'
+                : `${fundedMarks} of 2 funded marks`
+          }
           status={last ? 'live' : 'pending'}
         />
         <Metric
@@ -350,7 +354,9 @@ export function PerformancePage({ deployment }: Props) {
           value={lastHodl === undefined ? '—' : `${(lastHodl - 100).toFixed(2)}%`}
           hint={
             lastHodl === undefined
-              ? 'Unlocks at epoch 2'
+              ? epochReads.isLoading && records.length === 0
+                ? 'Reading epoch records'
+                : `${fundedMarks} of 2 funded marks`
               : hodlStatus === 'live'
                 ? 'Same starting basket'
                 : 'Historical oracle reads pending'
@@ -359,8 +365,69 @@ export function PerformancePage({ deployment }: Props) {
         />
       </section>
 
+      {epochCount > 0n && records.length > 0 && fundedMarks < 2 ? (
+        <section className="panel pendingPanel" aria-labelledby="pending-performance-title">
+          <div className="panelHeader">
+            <h2 id="pending-performance-title">Why Keel and HODL show dashes</h2>
+            <span className="panelStatus">{fundedMarks} of 2 funded marks</span>
+          </div>
+          <p>
+            A total return is the change between two funded epoch marks. Keel has {records.length}{' '}
+            epoch {records.length === 1 ? 'record' : 'records'}, and {fundedMarks}{' '}
+            {fundedMarks === 1 ? 'contains' : 'contain'} a positive share price. Epochs closed
+            before the first deposit have a zero share price and cannot start the series. Nothing
+            is inferred or back-filled.
+          </p>
+          <div className="pendingMarks" aria-hidden="true">
+            {[0, 1].map((index) => (
+              <span
+                key={index}
+                className={`pendingMark ${index < fundedMarks ? 'filled' : ''}`}
+              />
+            ))}
+          </div>
+          <dl className="definitionGrid">
+            <div>
+              <dt>Funded marks</dt>
+              <dd>{fundedMarks} / 2</dd>
+            </div>
+            <div>
+              <dt>Next close</dt>
+              <dd>
+                {epochReady
+                  ? 'Eligible now'
+                  : nextEpochAt === undefined
+                    ? 'Waiting for the interval'
+                    : formatUnixTimestamp(nextEpochAt)}
+              </dd>
+            </div>
+            <div>
+              <dt>Unlocks</dt>
+              <dd>Total return, drawdown and volatility for Keel and HODL</dd>
+            </div>
+            <div>
+              <dt>HODL reads</dt>
+              <dd>
+                {hodlStatus === 'unavailable'
+                  ? 'Deposit or oracle history unavailable on this RPC; an archive endpoint can be set as VITE_SEPOLIA_RPC_URL'
+                  : hodlStatus === 'loading'
+                    ? 'Reading deposit and oracle history'
+                    : 'Waiting for the second funded mark'}
+              </dd>
+            </div>
+          </dl>
+          <p className="pendingAction">
+            <Link className="textLink" to="/app/transact">
+              Open Transact and call closeEpoch() →
+            </Link>
+          </p>
+        </section>
+      ) : null}
+
       {points.length < 2 ? (
-        emptyState
+        epochCount === 0n ? (
+          emptyState
+        ) : null
       ) : (
         <section className="panel">
           <div className="panelHeader">
@@ -400,8 +467,8 @@ export function PerformancePage({ deployment }: Props) {
           <table className="benchmarkTable">
             <caption>
               External rows share one 30-day reference window ending at the latest completed UTC
-              day. Keel and HODL are Sepolia epoch marks; their return unlocks at epoch 2. No row is
-              filled by inference or a generic APY.
+              day. Keel and HODL are Sepolia epoch marks; their return unlocks at the second funded
+              mark. No row is filled by inference or a generic APY.
             </caption>
             <thead>
               <tr>

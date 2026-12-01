@@ -309,10 +309,24 @@ h3 {
   stroke-dasharray: 3 5;
 }
 
+.boundary {
+  stroke: var(--accent);
+}
+
+.axisLabel,
+.tickLabel {
+  fill: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
 .rangeBand {
   fill: var(--accent-soft);
-  stroke: var(--accent);
-  stroke-width: 1;
+  stroke: none;
+}
+
+.outZone {
+  fill: color-mix(in srgb, var(--line) 45%, transparent);
 }
 
 .constraintPath {
@@ -325,11 +339,37 @@ h3 {
   fill: var(--accent);
 }
 
-.axisLabel,
-.tickLabel {
+.boundLabel {
+  fill: var(--ink-soft);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.zoneLabelStrong {
+  fill: var(--accent);
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+.zoneLabel {
   fill: var(--muted);
   font-family: var(--mono);
   font-size: 11px;
+}
+
+.pointLabel {
+  fill: var(--ink);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.outLabel {
+  fill: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
 }
 
 .section {
@@ -730,49 +770,103 @@ h3 {
 
 .modeRail {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
   margin: var(--space-4) 0;
-  border: 1px solid var(--line-strong);
 }
 
-.modeRailItem {
-  position: relative;
+.modeCard {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  padding: 18px;
+  border: 1px solid var(--line);
+  background: var(--paper-raised);
+}
+
+.modeCard.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.modeCard.restricted {
+  opacity: 0.72;
+}
+
+.modeCardHead {
+  display: flex;
+  align-items: baseline;
   gap: 10px;
-  min-height: 72px;
-  padding: 14px;
-  border-right: 1px solid var(--line);
+}
+
+.modeCardIndex {
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 12px;
-}
-
-.modeRailItem:last-child {
-  border-right: 0;
-}
-
-.modeRailItem.active {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.modeRailItem.restricted {
-  background: color-mix(in srgb, var(--line) 30%, transparent);
-}
-
-.modeRailIndex {
   font-size: 10px;
 }
 
-.modeNeedle {
-  position: absolute;
-  right: 10px;
-  top: 10px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
+.modeCardHead h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.modeCardCurrent {
+  margin-left: auto;
+  padding: 2px 7px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.modeCardSummary {
+  margin: 10px 0 14px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.modeCard dl {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.modeCard dt {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.modeCard dd {
+  margin: 3px 0 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.modeCardExit {
+  margin: 14px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.modeTransitionNote {
+  max-width: 760px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
 }
 
 .emptyState {
@@ -796,6 +890,34 @@ h3 {
 
 .emptyAction {
   margin-top: var(--space-3);
+}
+
+.pendingPanel p {
+  max-width: 760px;
+  color: var(--ink-soft);
+}
+
+.pendingMarks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 360px;
+  margin: var(--space-3) 0;
+}
+
+.pendingMark {
+  height: 6px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+}
+
+.pendingMark.filled {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.pendingAction {
+  margin: var(--space-3) 0 0;
 }
 
 .rangeDiagram {
@@ -1386,15 +1508,6 @@ h3 {
 
   .modeRail {
     grid-template-columns: 1fr;
-  }
-
-  .modeRailItem {
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .modeRailItem:last-child {
-    border-bottom: 0;
   }
 
   .txGrid,

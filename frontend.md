@@ -114,7 +114,7 @@ It is a constrained concentrated-liquidity system that:
 - publishes its mode and performance,
 - lets depositors exit in kind.
 
-The website should sell **discipline**, not hype.
+The website should sell **enforced constraints**, not hype.
 
 The application should feel like a risk terminal, not a farming dashboard.
 
@@ -315,11 +315,10 @@ CTAs:
 
 Hero visual:
 
-- A precise SVG showing a liquidity range as two horizontal boundaries around a centre line.
-- Inside the range: constrained movement path.
-- Outside the range: muted “unvalidated zone” hatching.
-- Small annotation labels: `price`, `range`, `validation`, `permitted action`.
-- Subtle animation: the centre marker moves, boundaries do not.
+- A precise SVG showing a liquidity range between a labelled upper and lower bound.
+- Inside the range: a permitted zone with the managed action path and current price.
+- Outside the range: muted bands labelled “no new strategy action” and “reduce exposure or withdraw”.
+- Labels sit outside the plotted path so they never obscure the permitted zone.
 
 ### 6.3 Problem
 
@@ -414,11 +413,12 @@ Use the benchmark methodology in section 10.
 
 Landing page shows a quiet, art-directed chart, not a huge metric wall. Default state:
 
-- if no epochs: designed empty state with “Awaiting first daily epoch”;
-- if epochs exist: normalized NAV chart with mode bands;
+- if no epochs: designed empty state that offers the permissionless first close;
+- if one funded epoch exists: a pending panel showing “1 of 2 funded marks”, the next eligible close, why total return is blank, and a direct link to `closeEpoch()`;
+- if two or more funded marks exist: normalized NAV chart with mode bands;
 - always show data source and timestamp.
 
-Do not put a fake APY on the landing page.
+Do not put a fake APY on the landing page. A total return needs two funded marks; never infer one from a live share price.
 
 ### 6.9 Transparency
 
@@ -975,12 +975,13 @@ For Yearn and Gauntlet:
 - idle inventory indicated separately,
 - no colour-only encoding.
 
-### 11.3 Mode rail
+### 11.3 Mode cards
 
-- four states left to right,
-- current state needle,
-- transition history below,
-- reason text on selection.
+- four explicit cards in risk order: ADAPTIVE, RULE_BASED, STATIC, EXIT,
+- each card states what it allows, what it restricts, and when it is entered,
+- every card states that withdrawal remains available,
+- the current card is highlighted; cards below it are shown as more restrictive,
+- a shared note explains one-rung step-downs, curator-only step-downs, and conditional `tryStepUp()`.
 
 ### 11.4 Event timeline
 
@@ -1070,7 +1071,7 @@ The explain step must include:
 - charts become taller and simpler,
 - tables become stacked records,
 - transaction flow becomes full-screen steps,
-- mode rail wraps into a vertical sequence.
+- mode cards stack into a single readable column.
 
 Do not simply shrink desktop components.
 
@@ -1120,7 +1121,7 @@ Respect `prefers-reduced-motion`.
 
 ### Phase 2 — risk surface
 
-- mode rail,
+- mode cards,
 - reason-code labels,
 - validation panel,
 - rebalance timeline,

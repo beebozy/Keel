@@ -34,6 +34,11 @@ export function RiskPage({ deployment }: Props) {
       </header>
 
       <ModeRail mode={label.mode} />
+      <p className="modeTransitionNote">
+        Step-downs move one rung at a time. The curator can only reduce authority. tryStepUp() is
+        permissionless but conditional on a healthy streak, the cooldown, and a matching oracle.
+        Withdrawal and liquidity reduction stay available in every mode.
+      </p>
 
       <section className="metricGrid" aria-label="Risk parameters">
         <Metric label="Max oracle age" value={`${formatInteger(BigInt(label.maxOracleAge))}s`} />

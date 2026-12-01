@@ -38,18 +38,51 @@ export function LandingPage() {
           </div>
         </div>
 
-        <div className="heroVisual" aria-label="Constrained liquidity range diagram">
-          <svg viewBox="0 0 560 420">
-            <line x1="40" y1="210" x2="520" y2="210" className="axis" />
-            <line x1="40" y1="130" x2="520" y2="130" className="boundary" />
-            <line x1="40" y1="290" x2="520" y2="290" className="boundary" />
-            <rect x="96" y="130" width="368" height="160" className="rangeBand" />
-            <path d="M 150 210 C 210 150, 330 270, 410 210" className="constraintPath" />
-            <circle cx="410" cy="210" r="6" className="constraintPoint" />
-            <text x="40" y="112" className="axisLabel">upper bound</text>
-            <text x="40" y="316" className="axisLabel">lower bound</text>
-            <text x="410" y="190" className="axisLabel" textAnchor="middle">permitted action</text>
-            <text x="520" y="190" className="axisLabel" textAnchor="end">unvalidated zone</text>
+        <div className="heroVisual">
+          <svg
+            viewBox="0 0 600 420"
+            role="img"
+            aria-labelledby="range-title range-description"
+          >
+            <title id="range-title">A managed liquidity range with hard bounds</title>
+            <desc id="range-description">
+              The permitted range sits between an upper and a lower bound. Strategy actions happen
+              inside it. Outside the bounds, the vault does not expand risk, but withdrawal stays
+              available.
+            </desc>
+
+            <rect x="150" y="60" width="420" height="80" className="outZone" />
+            <rect x="150" y="310" width="420" height="80" className="outZone" />
+            <rect x="150" y="140" width="420" height="170" className="rangeBand" />
+            <line x1="150" y1="140" x2="570" y2="140" className="boundary" />
+            <line x1="150" y1="310" x2="570" y2="310" className="boundary" />
+
+            <text x="138" y="136" textAnchor="end" className="boundLabel">
+              UPPER BOUND
+            </text>
+            <text x="138" y="306" textAnchor="end" className="boundLabel">
+              LOWER BOUND
+            </text>
+
+            <text x="360" y="172" textAnchor="middle" className="zoneLabelStrong">
+              PERMITTED RANGE
+            </text>
+            <text x="360" y="192" textAnchor="middle" className="zoneLabel">
+              managed actions only
+            </text>
+
+            <path d="M 170 265 C 240 215, 340 285, 440 235" className="constraintPath" />
+            <circle cx="440" cy="235" r="5" className="constraintPoint" />
+            <text x="440" y="282" textAnchor="middle" className="pointLabel">
+              current price
+            </text>
+
+            <text x="360" y="102" textAnchor="middle" className="outLabel">
+              OUTSIDE RANGE · no new strategy action
+            </text>
+            <text x="360" y="352" textAnchor="middle" className="outLabel">
+              OUTSIDE RANGE · reduce exposure or withdraw
+            </text>
           </svg>
         </div>
       </section>
@@ -57,11 +90,11 @@ export function LandingPage() {
       <section id="approach" className="section editorialSplit">
         <div>
           <p className="eyebrow">The approach</p>
-          <h2>Discipline is the product.</h2>
+          <h2>The limits are enforced by the contract.</h2>
           <p>
-            Active concentrated liquidity depends on assumptions about price, tooling and
-            execution. Keel makes those assumptions explicit, validates them, and reduces
-            execution complexity when they no longer hold.
+            Your deposit buys shares in one managed WBTC/WETH position. The curator can move the
+            strategy down a rung, but cannot withdraw funds, edit prices, or exceed the range
+            limits. Anyone can trigger maintenance. You can withdraw in every mode.
           </p>
         </div>
         <ol className="principleList">
@@ -81,9 +114,11 @@ export function LandingPage() {
         <p className="eyebrow">Operating modes</p>
         <h2>Unreliable inputs reduce permitted complexity.</h2>
         <ModeRail />
-        <p className="sectionNote">
-          Mode values and the mode rail are read from the contract implementation. Step-downs are
-          bounded; recovery is conditional on health conditions.
+        <p className="modeTransitionNote">
+          Each failed check moves the strategy down exactly one rung. The curator can step down but
+          never up. tryStepUp() is permissionless, yet it only succeeds after a healthy streak,
+          the cooldown has passed, and the oracle agrees with the pool. EXIT is terminal, and
+          withdrawal is never blocked.
         </p>
       </section>
 
@@ -96,7 +131,10 @@ export function LandingPage() {
           reference data are always labelled.
         </p>
         <div className="emptyRule" aria-hidden="true" />
-        <p className="sectionNote">Awaiting the first daily epoch before live performance can be shown.</p>
+        <p className="sectionNote">
+          A total return needs two funded epoch marks. Until then Keel and HODL stay pending;
+          nothing is inferred or back-filled. External rows carry their own provenance labels.
+        </p>
         <Link className="textLink" to="/app/performance">
           Open performance panel →
         </Link>
