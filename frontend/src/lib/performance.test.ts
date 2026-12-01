@@ -5,6 +5,9 @@ import {
   decodeEpochRecord,
   decodeOraclePrice,
   findFirstPositiveShare,
+  hodlPercentSeries,
+  hodlValue1e18,
+  percentOf,
   type EpochRecord,
 } from './performance';
 
@@ -126,5 +129,36 @@ describe('nav series', () => {
 
   it('returns undefined when no epoch has a positive share price', () => {
     expect(buildNavSeries([epoch({ sharePrice1e18: 0n })])).toBeUndefined();
+  });
+});
+
+describe('basket valuation', () => {
+  it('keeps four decimals so a sub-percent move is visible', () => {
+    expect(percentOf(1_007_000_000_000_000_000n, 10n ** 18n)).toBe(100.7);
+  });
+
+  it('values both legs without truncating the smaller one', () => {
+    // 0.01 WBTC at 35 WETH plus 0.5 WETH = 0.85 WETH.
+    expect(
+      hodlValue1e18(
+        1_000_000n,
+        500_000_000_000_000_000n,
+        8,
+        18,
+        35n * 10n ** 18n,
+      ),
+    ).toBe(850_000_000_000_000_000n);
+  });
+
+  it('normalizes a constant basket at the first valid price', () => {
+    const series = hodlPercentSeries(1_000_000n, 5n * 10n ** 17n, 8, 18, [
+      35n * 10n ** 18n,
+      36n * 10n ** 18n,
+      undefined,
+    ]);
+
+    expect(series[0]).toBe(100);
+    expect(series[1]).toBeCloseTo(101.1765, 3);
+    expect(series[2]).toBeUndefined();
   });
 });

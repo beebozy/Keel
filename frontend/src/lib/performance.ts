@@ -182,6 +182,55 @@ export function findFirstPositiveShare(records: EpochRecord[]): number {
   return records.findIndex((record) => record.sharePrice1e18 > 0n);
 }
 
+/**
+ * Index a bigint to a percentage of `base`, keeping four decimal places.
+ * Plain integer percentages would round a 0.7% daily move to 100%.
+ */
+export function percentOf(value: bigint, base: bigint): number {
+  if (base <= 0n) return 0;
+  return Number((value * 1_000_000n) / base) / 10_000;
+}
+
+/**
+ * Value a token basket in token1 units, scaled to 1e18.
+ * `priceX18` is token0 priced in token1, matching the oracle.
+ */
+export function hodlValue1e18(
+  amount0: bigint,
+  amount1: bigint,
+  decimals0: number,
+  decimals1: number,
+  priceX18: bigint,
+): bigint {
+  // Scale each leg before dividing so a small WBTC leg is not truncated to
+  // zero. Dividing token0 by 1e18 before applying its decimals loses the leg.
+  return (
+    (amount0 * priceX18) / 10n ** BigInt(decimals0) +
+    (amount1 * 10n ** 18n) / 10n ** BigInt(decimals1)
+  );
+}
+
+/**
+ * Normalize a constant basket against the first valid oracle price.
+ * Returns `undefined` for any mark without a usable price.
+ */
+export function hodlPercentSeries(
+  amount0: bigint,
+  amount1: bigint,
+  decimals0: number,
+  decimals1: number,
+  prices: Array<bigint | undefined>,
+): Array<number | undefined> {
+  const values = prices.map((price) =>
+    price !== undefined && price > 0n
+      ? hodlValue1e18(amount0, amount1, decimals0, decimals1, price)
+      : undefined,
+  );
+  const base = values.find((value) => value !== undefined && value > 0n);
+  if (base === undefined) return values.map(() => undefined);
+  return values.map((value) => (value === undefined ? undefined : percentOf(value, base)));
+}
+
 export function buildNavSeries(
   records: EpochRecord[],
   hodlValues: Array<number | undefined> = [],
@@ -194,7 +243,7 @@ export function buildNavSeries(
 
   const points = records.slice(baseIndex).map((record, offset) => ({
     timestamp: Number(record.timestamp),
-    keel: Number((record.sharePrice1e18 * 100n) / baseSharePrice),
+    keel: percentOf(record.sharePrice1e18, baseSharePrice),
     hodl: hodlValues[baseIndex + offset],
     mode: record.mode,
     oracleValued: record.oracleValued,

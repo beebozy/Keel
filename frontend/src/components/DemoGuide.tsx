@@ -106,8 +106,8 @@ export function DemoGuide({ deployment, mode, lastReasonLabel, epochCount, nextE
           <strong>Deployment:</strong> {deployment.shortLabel}
         </span>
         <span>
-          <strong>HODL stale?</strong> Public RPCs may lack historical oracle reads. An optional
-          archive endpoint can be set as <code>VITE_SEPOLIA_RPC_URL</code>.
+          <strong>Withheld metrics:</strong> annualized needs 30 days of marks; volatility needs
+          three funded marks. No archive RPC is required.
         </span>
       </div>
     </section>

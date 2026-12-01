@@ -13,6 +13,7 @@ import {
   calculateMetrics,
   formatMetricPercent,
   loadExternalBenchmarks,
+  MIN_ANNUALIZATION_DAYS,
   referenceWindow,
   REFERENCE_BENCHMARKS,
   type BenchmarkQuality,
@@ -20,7 +21,12 @@ import {
   type ExternalBenchmarkSeries,
 } from '../lib/benchmarks';
 import { formatInteger, formatUnixTimestamp } from '../lib/format';
-import { buildNavSeries, decodeEpochRecord, decodeOraclePrice } from '../lib/performance';
+import {
+  buildNavSeries,
+  decodeEpochRecord,
+  decodeOraclePrice,
+  hodlPercentSeries,
+} from '../lib/performance';
 
 type Props = { deployment: Deployment };
 
@@ -89,17 +95,45 @@ export function PerformancePage({ deployment }: Props) {
       setHodlStatus('loading');
 
       try {
-        const deposits = await publicClient.getContractEvents({
-          address: deployment.vault,
-          abi: vaultAbi,
-          eventName: 'Deposited',
-          fromBlock: BigInt(deployment.deployedAtBlock),
-        });
-        if (!deposits.length) throw new Error('No deposits found.');
+        // `eth_getLogs` is capped at 1,000 blocks on common public Sepolia
+        // RPCs, so scanning from deployment in one call always fails. Walk
+        // forward in windows and stop at the first deposit, which is the
+        // basket that HODL holds.
+        const DEPOSIT_LOG_WINDOW = 900n;
+        const readFirstDeposit = async (fromBlock: bigint) => {
+          const latest = await publicClient.getBlockNumber();
+          for (let from = fromBlock; from <= latest; from += DEPOSIT_LOG_WINDOW) {
+            const to =
+              from + DEPOSIT_LOG_WINDOW - 1n > latest
+                ? latest
+                : from + DEPOSIT_LOG_WINDOW - 1n;
+            const logs = await publicClient.getContractEvents({
+              address: deployment.vault,
+              abi: vaultAbi,
+              eventName: 'Deposited',
+              fromBlock: from,
+              toBlock: to,
+            });
+            if (logs.length > 0) return logs[0];
+          }
+          return undefined;
+        };
 
-        const firstDeposit = deposits[0].args as { amount0: bigint; amount1: bigint };
-        const initial0 = firstDeposit.amount0;
-        const initial1 = firstDeposit.amount1;
+        // Prefer the deployment block so a deposit before the first epoch is
+        // not skipped. Pruned RPCs fall back to the first epoch block.
+        let firstDeposit;
+        try {
+          firstDeposit = await readFirstDeposit(BigInt(deployment.deployedAtBlock));
+        } catch {
+          if (!records.length) throw new Error('Deposit history is pruned.');
+          firstDeposit = await readFirstDeposit(records[0].blockNumber);
+        }
+        if (!firstDeposit) throw new Error('No deposits found.');
+
+        const { amount0: initial0, amount1: initial1 } = firstDeposit.args as {
+          amount0: bigint;
+          amount1: bigint;
+        };
 
         const priceResults = await Promise.allSettled(
           records.map((record) =>
@@ -112,26 +146,19 @@ export function PerformancePage({ deployment }: Props) {
           ),
         );
 
-        const prices = priceResults.map((result) =>
-          result.status === 'fulfilled' ? decodeOraclePrice(result.value) : undefined,
-        );
-        const firstPrice = prices.find(
-          (price) => price && price.valid && price.priceX18 > 0n,
-        );
-        if (!firstPrice) throw new Error('No historical oracle price available.');
-
-        const decimals0 = BigInt(deployment.token0.decimals);
-        const decimals1 = BigInt(deployment.token1.decimals);
-        const valueAt = (priceX18: bigint) =>
-          (initial0 * priceX18) / 10n ** 18n / 10n ** decimals0 +
-          (initial1 * 10n ** 18n) / 10n ** decimals1;
-        const initialValue = valueAt(firstPrice.priceX18);
-        if (initialValue <= 0n) throw new Error('Initial basket value is zero.');
-
-        const values = prices.map((price) => {
-          if (!price || !price.valid || price.priceX18 <= 0n) return undefined;
-          return Number((valueAt(price.priceX18) * 100n) / initialValue);
+        const prices = priceResults.map((result) => {
+          if (result.status !== 'fulfilled') return undefined;
+          const price = decodeOraclePrice(result.value);
+          return price && price.valid && price.priceX18 > 0n ? price.priceX18 : undefined;
         });
+
+        const values = hodlPercentSeries(
+          initial0,
+          initial1,
+          deployment.token0.decimals,
+          deployment.token1.decimals,
+          prices,
+        );
 
         if (cancelled) return;
         setHodlValues(values);
@@ -335,7 +362,7 @@ export function PerformancePage({ deployment }: Props) {
                 : formatUnixTimestamp(nextEpochAt)
           }
           hint={epochCount === 0n ? 'First close is permissionless' : 'Manual, permissionless close'}
-          status={epochCount > 0n && !epochReady ? 'pending' : 'live'}
+          status={nextEpochAt === undefined ? 'pending' : 'live'}
         />
         <Metric
           label="Keel total return"
@@ -407,13 +434,15 @@ export function PerformancePage({ deployment }: Props) {
             </div>
             <div>
               <dt>Unlocks</dt>
-              <dd>Total return, drawdown and volatility for Keel and HODL</dd>
+              <dd>
+                Total return and drawdown at mark 2. Annualized at 30 days. Volatility at mark 3.
+              </dd>
             </div>
             <div>
               <dt>HODL reads</dt>
               <dd>
                 {hodlStatus === 'unavailable'
-                  ? 'Deposit or oracle history unavailable on this RPC; an archive endpoint can be set as VITE_SEPOLIA_RPC_URL'
+                  ? 'Deposit or oracle history is pruned on this RPC; an archive endpoint is optional via VITE_SEPOLIA_RPC_URL'
                   : hodlStatus === 'loading'
                     ? 'Reading deposit and oracle history'
                     : 'Waiting for the second funded mark'}
@@ -471,8 +500,9 @@ export function PerformancePage({ deployment }: Props) {
           <table className="benchmarkTable">
             <caption>
               External rows share one 30-day reference window ending at the latest completed UTC
-              day. Keel and HODL are Sepolia epoch marks; their return unlocks at the second funded
-              mark. No row is filled by inference or a generic APY.
+              day. Keel and HODL use Sepolia epoch marks from the first funded mark. Annualized
+              return waits for 30 days of marks and volatility waits for three funded marks, so no
+              value is inferred.
             </caption>
             <thead>
               <tr>
@@ -496,9 +526,21 @@ export function PerformancePage({ deployment }: Props) {
                     <span className={`qualityTag quality${row.quality}`}>{row.quality}</span>
                   </td>
                   <td>{formatMetricPercent(row.metrics?.totalReturnPct)}</td>
-                  <td>{formatMetricPercent(row.metrics?.annualizedReturnPct)}</td>
+                  <td>
+                    {formatMetricPercent(row.metrics?.annualizedReturnPct)}
+                    {row.metrics && row.metrics.annualizedReturnPct === undefined ? (
+                      <small className="benchmarkNote">
+                        needs {MIN_ANNUALIZATION_DAYS} days
+                      </small>
+                    ) : null}
+                  </td>
                   <td>{formatMetricPercent(row.metrics?.maxDrawdownPct)}</td>
-                  <td>{formatMetricPercent(row.metrics?.annualizedVolatilityPct)}</td>
+                  <td>
+                    {formatMetricPercent(row.metrics?.annualizedVolatilityPct)}
+                    {row.metrics && row.metrics.annualizedVolatilityPct === undefined ? (
+                      <small className="benchmarkNote">needs 3 funded marks</small>
+                    ) : null}
+                  </td>
                   <td>
                     {row.sourceUrl ? (
                       <a href={row.sourceUrl} target="_blank" rel="noreferrer">

@@ -852,6 +852,10 @@ APY = (1 + TotalReturn) ^ (365 / days_elapsed) - 1
 
 For user cash flows, show XIRR/IRR separately.
 
+Show total return from two funded marks. Leave annualized return blank until the series covers
+at least 30 days, and leave volatility blank until there are at least three marks (two log
+returns). A one-day annualized number is not a credible presentation metric.
+
 Risk metrics:
 
 ```text
@@ -879,6 +883,14 @@ HODLValue_t =
 ```
 
 Use the same USD feeds or the same validated price convention used for Keel.
+
+Read the starting basket from the first `Deposited` log. Public Sepolia RPCs cap
+`eth_getLogs` at 1,000 blocks, so scan forward from the deployment block in
+windows no larger than 900 blocks and stop at the first deposit. Prefer the
+deployment block so a deposit before the first epoch is not skipped; fall back
+to the first epoch block only when the RPC has pruned older logs. Keep 18
+decimals on both legs before dividing, otherwise a small WBTC leg truncates to
+zero and the basket is silently mispriced.
 
 #### Passive LP
 
