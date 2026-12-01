@@ -11,6 +11,8 @@ import { applySlippage, estimateDeposit, estimateWithdraw } from '../lib/estimat
 import {
   describeTransactionError,
   formatAmount,
+  formatUnixTimestamp,
+  modeLabel,
   parseAmount,
 } from '../lib/format';
 import { transactionHashFromError, waitForSuccess } from '../lib/transaction';
@@ -68,6 +70,39 @@ export function TransactionsPage({ deployment }: Props) {
   const supply = reads.totalSupply.data ?? undefined;
   const currentMode = reads.describe.data?.mode;
   const stepUpAvailable = currentMode !== undefined && currentMode !== 0 && currentMode !== 3;
+  const stepUpBlockedReason =
+    currentMode === 0
+      ? 'ADAPTIVE is already the most permissive mode; there is no higher rung.'
+      : currentMode === 3
+        ? 'EXIT is terminal; no step-up is possible.'
+        : undefined;
+  const stepUpState =
+    currentMode === 0
+      ? 'Blocked: ADAPTIVE'
+      : currentMode === 3
+        ? 'Blocked: EXIT'
+        : currentMode === undefined
+          ? 'Reading mode'
+          : 'Health-gated';
+
+  const epochCount = reads.epochCount.data;
+  const lastEpochTimestamp = reads.lastEpochTimestamp.data;
+  const epochInterval = reads.epochInterval.data;
+  const nextEpochAt =
+    lastEpochTimestamp !== undefined && epochInterval !== undefined
+      ? lastEpochTimestamp + BigInt(epochInterval)
+      : undefined;
+  const closeEligible =
+    epochCount === 0n ||
+    (nextEpochAt !== undefined && BigInt(Math.floor(Date.now() / 1_000)) >= nextEpochAt);
+  const closeEpochState =
+    epochCount === undefined
+      ? 'Reading epoch state'
+      : closeEligible
+        ? 'Eligible now'
+        : nextEpochAt !== undefined
+          ? `Available ${formatUnixTimestamp(nextEpochAt)}`
+          : 'Waiting for interval';
 
   const depositEstimate = estimateDeposit(amount0, amount1, holdings0, holdings1, supply);
   const minShares = depositEstimate
@@ -428,31 +463,108 @@ export function TransactionsPage({ deployment }: Props) {
           <span className="panelStatus">permissionless</span>
         </div>
         <p className="txHelp">
-          Epochs are manual: no keeper is configured, and `closeEpoch()` is permissionless once the
-          interval has elapsed. These calls may no-op or revert by design. `rebalance()` can return
-          false with a skip reason, and `closeEpoch()` reverts before the next interval.
-          `tryStepUp()` only works from RULE_BASED or STATIC; from ADAPTIVE or EXIT it reverts by
-          design.
+          Any wallet can call these. Some are expected to skip or revert when conditions are not
+          met; that is part of the design, not a failure. There is no keeper.
         </p>
-        <div className="publicActions">
-          <button type="button" className="buttonSecondary" disabled={busy} onClick={() => void runPublicAction('rebalance')}>
-            Rebalance
-          </button>
-          <button type="button" className="buttonSecondary" disabled={busy} onClick={() => void runPublicAction('closeEpoch')}>
-            Close epoch
-          </button>
-          <button type="button" className="buttonSecondary" disabled={busy} onClick={() => void runPublicAction('evaluate')}>
-            Evaluate
-          </button>
-          <button
-            type="button"
-            className="buttonSecondary"
-            disabled={busy || !stepUpAvailable}
-            title={stepUpAvailable ? undefined : 'Step down from ADAPTIVE before trying to step up.'}
-            onClick={() => void runPublicAction('tryStepUp')}
-          >
-            Try step up
-          </button>
+        <div className="publicActionList">
+          <div className="publicAction">
+            <div>
+              <h3>
+                Rebalance
+                <span className="actionState">Any mode · may skip</span>
+              </h3>
+              <p id="action-rebalance-help">
+                Recomputes a range from the vault’s current holdings and moves liquidity there. It
+                does not swap tokens. It can return false with a reason such as
+                <code>ALREADY_CENTERED</code>, <code>MOVE_TOO_LARGE</code> or{' '}
+                <code>OUT_OF_BOUNDS</code>. A skip is a valid result, not a failed transaction.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="buttonSecondary"
+              aria-describedby="action-rebalance-help"
+              disabled={busy}
+              onClick={() => void runPublicAction('rebalance')}
+            >
+              Rebalance
+            </button>
+          </div>
+
+          <div className="publicAction">
+            <div>
+              <h3>
+                Close epoch
+                <span className={`actionState ${closeEligible ? 'ready' : 'waiting'}`}>
+                  {closeEpochState}
+                </span>
+              </h3>
+              <p id="action-close-epoch-help">
+                Records NAV, share price, drawdown, mode and whether the oracle price was valid.
+                It is permissionless, but it reverts before the configured interval. This is how
+                Keel and HODL get their next funded epoch mark.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="buttonSecondary"
+              aria-describedby="action-close-epoch-help"
+              disabled={busy}
+              onClick={() => void runPublicAction('closeEpoch')}
+            >
+              Close epoch
+            </button>
+          </div>
+
+          <div className="publicAction">
+            <div>
+              <h3>
+                Evaluate
+                <span className="actionState">Any mode · may step down</span>
+              </h3>
+              <p id="action-evaluate-help">
+                Rechecks oracle freshness, validity, deviation, pool jumps and rebalance timing. It
+                can step the strategy down one rung. Healthy checks count toward a later step-up,
+                but this call never moves the mode up by itself.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="buttonSecondary"
+              aria-describedby="action-evaluate-help"
+              disabled={busy}
+              onClick={() => void runPublicAction('evaluate')}
+            >
+              Evaluate
+            </button>
+          </div>
+
+          <div className="publicAction">
+            <div>
+              <h3>
+                Try step up
+                <span className={`actionState ${stepUpAvailable ? 'ready' : 'blocked'}`}>
+                  {stepUpState}
+                </span>
+              </h3>
+              <p id="action-try-step-up-help">
+                Moves one rung up from <code>RULE_BASED</code> or <code>STATIC</code>. It requires
+                enough healthy blocks, the cooldown, and a healthy oracle. It can still revert when
+                those conditions are not met. From <code>ADAPTIVE</code> or <code>EXIT</code> it
+                reverts by design. Current mode: <code>{modeLabel(currentMode)}</code>.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="buttonSecondary"
+              aria-describedby="action-try-step-up-help"
+              disabled={busy || !stepUpAvailable}
+              title={stepUpBlockedReason}
+              onClick={() => void runPublicAction('tryStepUp')}
+            >
+              Try step up
+            </button>
+          </div>
         </div>
       </section>
 

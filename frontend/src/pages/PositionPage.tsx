@@ -48,25 +48,6 @@ export function PositionPage({ deployment }: Props) {
         />
       </section>
 
-      <section className="panel">
-        <div className="panelHeader">
-          <h2>Fees not yet included in NAV inputs</h2>
-        </div>
-        <dl className="definitionGrid">
-          <div>
-            <dt>Accrued {deployment.token0.symbol}</dt>
-            <dd>{formatAmount(reads.feesAccrued0.data, deployment.token0.decimals, 8)}</dd>
-          </div>
-          <div>
-            <dt>Accrued {deployment.token1.symbol}</dt>
-            <dd>{formatAmount(reads.feesAccrued1.data, deployment.token1.decimals, 8)}</dd>
-          </div>
-        </dl>
-        <p className="sectionNote">
-          `totalAssets0` and `totalAssets1` exclude fees not yet collected. Fee values are shown
-          separately and are not silently added to the live mark.
-        </p>
-      </section>
     </div>
   );
 }

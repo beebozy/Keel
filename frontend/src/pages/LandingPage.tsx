@@ -114,12 +114,6 @@ export function LandingPage() {
         <p className="eyebrow">Operating modes</p>
         <h2>Unreliable inputs reduce permitted complexity.</h2>
         <ModeRail />
-        <p className="modeTransitionNote">
-          Each failed check moves the strategy down exactly one rung. The curator can step down but
-          never up. tryStepUp() is permissionless, yet it only succeeds after a healthy streak,
-          the cooldown has passed, and the oracle agrees with the pool. EXIT is terminal, and
-          withdrawal is never blocked.
-        </p>
       </section>
 
       <section className="section performanceTeaser">
@@ -140,35 +134,6 @@ export function LandingPage() {
         </Link>
       </section>
 
-      <section className="section teamSection">
-        <div>
-          <p className="eyebrow">Team</p>
-          <h2>Built in the open.</h2>
-          <p>
-            The contracts, deployment records and benchmark generator are public. Read the code,
-            check the deployment, or reproduce the reference data.
-          </p>
-        </div>
-        <div className="teamCard">
-          <div className="teamIdentity">
-            <span className="teamName">Beebozy</span>
-            <span className="teamRole">Engineer</span>
-          </div>
-          <div className="teamLinks">
-            <a
-              className="textLink"
-              href="https://github.com/beebozy"
-              target="_blank"
-              rel="noreferrer noopener"
-            >
-              github.com/beebozy ↗
-            </a>
-            <a className="textLink" href="mailto:musahabeblai@gmail.com">
-              musahabeblai@gmail.com
-            </a>
-          </div>
-        </div>
-      </section>
     </>
   );
 }

@@ -353,13 +353,17 @@ export function PerformancePage({ deployment }: Props) {
           label="HODL total return"
           value={lastHodl === undefined ? '—' : `${(lastHodl - 100).toFixed(2)}%`}
           hint={
-            lastHodl === undefined
-              ? epochReads.isLoading && records.length === 0
-                ? 'Reading epoch records'
-                : `${fundedMarks} of 2 funded marks`
-              : hodlStatus === 'live'
+            lastHodl !== undefined
+              ? hodlStatus === 'live'
                 ? 'Same starting basket'
                 : 'Historical oracle reads pending'
+              : epochReads.isLoading && records.length === 0
+                ? 'Reading epoch records'
+                : fundedMarks < 2
+                  ? `${fundedMarks} of 2 funded marks`
+                  : hodlStatus === 'loading'
+                    ? 'Reading deposit and oracle history'
+                    : 'HODL history unavailable on this RPC'
           }
           status={lastHodl === undefined ? 'pending' : 'live'}
         />
@@ -509,15 +513,6 @@ export function PerformancePage({ deployment }: Props) {
             </tbody>
           </table>
         </div>
-        <p className="sectionNote">
-          Returns are share-price total returns, not user IRR. Annualized return is blank until the
-          window reaches 30 days. Yearn, Gauntlet and Aave rows are mainnet historical references,
-          converted to USD at the daily BTC open so the denomination matches the oracle. They are
-          never presented as live Sepolia performance. Passive LP is SIMULATED: a WBTC/WETH CLMM
-          model from real BTC/ETH daily opens, with zero fees and gas disclosed in the pack. Refresh
-          the bundled pack with `npm run benchmarks:refresh`; VITE_* URLs override individual rows.
-          Epochs are closed manually; there is no keeper.
-        </p>
       </section>
     </div>
   );

@@ -537,8 +537,10 @@ Show:
 - `liquidity()`,
 - `tickLower()` / `tickUpper()`,
 - current pool tick from v4 state where available,
-- `feesAccrued0()` / `feesAccrued1()` labelled as not yet included in `totalAssets`,
 - share price and user value.
+
+Do not show `feesAccrued0()` / `feesAccrued1()` as a separate input when the accrued amounts
+are not part of the NAV calculation. The position page states what the live mark includes.
 
 Visual: range diagram with current tick marker and idle inventory bars.
 
@@ -981,7 +983,7 @@ For Yearn and Gauntlet:
 - each card states what it allows, what it restricts, and when it is entered,
 - every card states that withdrawal remains available,
 - the current card is highlighted; cards below it are shown as more restrictive,
-- a shared note explains one-rung step-downs, curator-only step-downs, and conditional `tryStepUp()`.
+- transition conditions live inside each card so the explanation stays next to the mode it describes.
 
 ### 11.4 Event timeline
 

@@ -87,20 +87,6 @@ export function useKeelReads(deployment: Deployment) {
     query: { refetchInterval: REFRESH_MS },
   });
 
-  const feesAccrued0 = useReadContract({
-    address: vaultAddress,
-    abi: vaultAbi,
-    functionName: 'feesAccrued0',
-    query: { refetchInterval: REFRESH_MS },
-  });
-
-  const feesAccrued1 = useReadContract({
-    address: vaultAddress,
-    abi: vaultAbi,
-    functionName: 'feesAccrued1',
-    query: { refetchInterval: REFRESH_MS },
-  });
-
   const tickLower = useReadContract({
     address: vaultAddress,
     abi: vaultAbi,
@@ -134,8 +120,6 @@ export function useKeelReads(deployment: Deployment) {
     totalAssets1,
     idle0,
     idle1,
-    feesAccrued0,
-    feesAccrued1,
     tickLower,
     tickUpper,
     liquidity,
@@ -153,8 +137,6 @@ export function useKeelReads(deployment: Deployment) {
     totalAssets1,
     idle0,
     idle1,
-    feesAccrued0,
-    feesAccrued1,
     tickLower,
     tickUpper,
     liquidity,
@@ -172,8 +154,6 @@ export function useKeelReads(deployment: Deployment) {
     totalAssets1,
     idle0,
     idle1,
-    feesAccrued0,
-    feesAccrued1,
     tickLower,
     tickUpper,
     liquidity,
