@@ -797,6 +797,56 @@ h3 {
   font-size: 26px;
 }
 
+.accountStrip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: var(--space-3);
+  align-items: end;
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  background: var(--paper-raised);
+}
+
+.accountItem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.accountItem span {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.accountItem strong {
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.accountExact {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.accountStripActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.accountStripActions .buttonSecondary {
+  min-height: 32px;
+  padding: 0 12px;
+}
+
 .txField {
   margin-bottom: 14px;
 }
@@ -1275,6 +1325,14 @@ h3 {
   .controlGrid,
   .controlRow {
     grid-template-columns: 1fr;
+  }
+
+  .accountStrip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .accountStripActions {
+    grid-column: 1 / -1;
   }
 
   .siteFooter {

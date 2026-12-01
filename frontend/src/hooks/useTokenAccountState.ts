@@ -13,7 +13,7 @@ export function useTokenAccountState(deployment: Deployment) {
     abi: erc20Abi,
     functionName: 'balanceOf',
     args,
-    query: { enabled, refetchInterval: 12_000 },
+    query: { enabled, refetchInterval: 12_000, refetchOnWindowFocus: true, retry: 2 },
   });
 
   const balance1 = useReadContract({
@@ -21,7 +21,7 @@ export function useTokenAccountState(deployment: Deployment) {
     abi: erc20Abi,
     functionName: 'balanceOf',
     args,
-    query: { enabled, refetchInterval: 12_000 },
+    query: { enabled, refetchInterval: 12_000, refetchOnWindowFocus: true, retry: 2 },
   });
 
   const allowance0 = useReadContract({
@@ -29,7 +29,7 @@ export function useTokenAccountState(deployment: Deployment) {
     abi: erc20Abi,
     functionName: 'allowance',
     args: address ? [address, deployment.vault] : undefined,
-    query: { enabled, refetchInterval: 12_000 },
+    query: { enabled, refetchInterval: 12_000, refetchOnWindowFocus: true, retry: 2 },
   });
 
   const allowance1 = useReadContract({
@@ -37,7 +37,7 @@ export function useTokenAccountState(deployment: Deployment) {
     abi: erc20Abi,
     functionName: 'allowance',
     args: address ? [address, deployment.vault] : undefined,
-    query: { enabled, refetchInterval: 12_000 },
+    query: { enabled, refetchInterval: 12_000, refetchOnWindowFocus: true, retry: 2 },
   });
 
   const shares = useReadContract({
@@ -45,7 +45,7 @@ export function useTokenAccountState(deployment: Deployment) {
     abi: erc20Abi,
     functionName: 'balanceOf',
     args,
-    query: { enabled, refetchInterval: 12_000 },
+    query: { enabled, refetchInterval: 12_000, refetchOnWindowFocus: true, retry: 2 },
   });
 
   return {

@@ -50,6 +50,16 @@ export function TransactionsPage({ deployment }: Props) {
   const amount1 = parseAmount(amount1Input, deployment.token1.decimals);
   const withdrawShares = parseAmount(sharesInput, 18);
   const shareBalance = tokens.shares.data;
+  const shareBalanceExact = shareBalance === undefined ? undefined : formatUnits(shareBalance, 18);
+  const shareStatus = !address
+    ? 'connect'
+    : !correctChain
+      ? 'wrong-chain'
+      : tokens.shares.isError
+        ? 'error'
+        : shareBalance === 0n
+          ? 'empty'
+          : 'ready';
   const slippageBps = Number.parseInt(slippageInput || '0', 10);
   const validSlippage = Number.isFinite(slippageBps) && slippageBps >= 0 && slippageBps <= 10_000;
 
@@ -208,10 +218,56 @@ export function TransactionsPage({ deployment }: Props) {
         <ConnectButton />
       </header>
 
-      {!address ? (
-        <div className="txStatus">Connect a wallet to prepare a transaction.</div>
-      ) : !correctChain ? (
+      <section className="accountStrip" aria-label="Your vault position">
+        <div className="accountItem">
+          <span>KEEL shares</span>
+          <strong>
+            {shareBalance === undefined ? '—' : formatAmount(shareBalance, 18, 6)}
+          </strong>
+          <code className="accountExact">{shareBalanceExact ?? '—'}</code>
+        </div>
+        <div className="accountItem">
+          <span>{deployment.token0.symbol} balance</span>
+          <strong>{formatAmount(tokens.balance0.data, deployment.token0.decimals, 4)}</strong>
+        </div>
+        <div className="accountItem">
+          <span>{deployment.token1.symbol} balance</span>
+          <strong>{formatAmount(tokens.balance1.data, deployment.token1.decimals, 4)}</strong>
+        </div>
+        <div className="accountStripActions">
+          <button type="button" className="buttonSecondary" onClick={tokens.refetchAll}>
+            Refresh
+          </button>
+          {address ? (
+            <a
+              className="textLink"
+              href={`https://sepolia.etherscan.io/token/${deployment.vault}?a=${address}`}
+              target="_blank"
+              rel="noreferrer noopener"
+            >
+              Verify ↗
+            </a>
+          ) : null}
+        </div>
+      </section>
+
+      {shareStatus === 'connect' ? (
+        <div className="txStatus">Connect a wallet to read your share balance.</div>
+      ) : null}
+      {shareStatus === 'wrong-chain' ? (
         <div className="txStatus error">Switch to Sepolia before transacting.</div>
+      ) : null}
+      {shareStatus === 'error' ? (
+        <div className="txStatus error">
+          The vault could not read your share balance from this RPC. Try Refresh, or verify it on
+          Etherscan.
+        </div>
+      ) : null}
+      {shareStatus === 'empty' ? (
+        <div className="txStatus">
+          This wallet has no KEEL shares in the selected deployment. If you deposited elsewhere,
+          switch the deployment in the header.
+        </div>
       ) : null}
 
       <div className="txGrid">
@@ -309,8 +365,8 @@ export function TransactionsPage({ deployment }: Props) {
 
         <section className="txForm">
           <h2>Withdraw</h2>
-          <p className="txHelp">
-            Your shares: {formatAmount(tokens.shares.data, 18, 6)}
+          <p className="txHelp" title={shareBalanceExact}>
+            Redeemable shares: {formatAmount(shareBalance, 18, 6)}
           </p>
 
           <div className="txField">
