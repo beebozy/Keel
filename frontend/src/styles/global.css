@@ -608,6 +608,82 @@ h3 {
   overflow-wrap: anywhere;
 }
 
+.demoSteps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: demo;
+}
+
+.demoStep {
+  position: relative;
+  padding: 14px 0 14px 38px;
+  border-top: 1px solid var(--line);
+}
+
+.demoStep:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.demoStep::before {
+  counter-increment: demo;
+  content: counter(demo, decimal-leading-zero);
+  position: absolute;
+  top: 16px;
+  left: 0;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.demoStep:first-child::before {
+  top: 2px;
+}
+
+.demoStepHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: 6px;
+}
+
+.demoStepHead strong {
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.demoStep p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.demoStep code,
+.demoNotes code {
+  font-family: var(--mono);
+  font-size: 0.92em;
+}
+
+.demoNotes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.demoNotes strong {
+  color: var(--ink);
+}
+
 .modeBadge {
   display: inline-flex;
   align-items: center;
@@ -1343,6 +1419,16 @@ h3 {
 @media (max-width: 760px) {
   .primaryNav {
     gap: 12px;
+  }
+
+  .demoStepHead {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .demoNotes {
+    grid-template-columns: 1fr;
   }
 }
 

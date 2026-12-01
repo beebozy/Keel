@@ -1,5 +1,6 @@
 import { useAccount } from 'wagmi';
 
+import { DemoGuide } from '../components/DemoGuide';
 import { EmptyState } from '../components/EmptyState';
 import { Metric } from '../components/Metric';
 import { ModeBadge } from '../components/ModeBadge';
@@ -38,6 +39,14 @@ export function OverviewPage({ deployment }: Props) {
   const sharePrice =
     valueToken1 !== undefined && supply !== undefined && supply > 0n
       ? (valueToken1 * 10n ** 18n) / supply
+      : undefined;
+
+  const epochCount = reads.epochCount.data;
+  const lastEpoch = reads.lastEpochTimestamp.data;
+  const interval = reads.epochInterval.data;
+  const nextEpochAt =
+    epochCount !== undefined && epochCount > 0n && lastEpoch !== undefined && interval !== undefined
+      ? BigInt(lastEpoch) + BigInt(interval)
       : undefined;
 
   if (reads.isError) {
@@ -99,6 +108,14 @@ export function OverviewPage({ deployment }: Props) {
           status={address ? 'live' : 'unavailable'}
         />
       </section>
+
+      <DemoGuide
+        deployment={deployment}
+        mode={label?.mode}
+        lastReasonLabel={bytes32Label(label?.lastReason)}
+        epochCount={epochCount}
+        nextEpochAt={nextEpochAt}
+      />
 
       <section className="panel">
         <div className="panelHeader">
