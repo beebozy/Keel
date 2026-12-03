@@ -64,6 +64,17 @@ abstract contract VaultTestBase is VaultFixture {
         badCredit.rebalance.creditBps = 1_001; // more than 10% of fees
         vm.expectRevert(Vault.InvalidConfig.selector);
         new Vault(TOKEN0, TOKEN1, address(oracle), 3600, "V", "V", id, h, badCredit);
+
+        Vault.VaultConfig memory badCurator = _cfg(true);
+        badCurator.curator = address(0);
+        vm.expectRevert(Vault.ZeroAddress.selector);
+        new Vault(TOKEN0, TOKEN1, address(oracle), 3600, "V", "V", id, h, badCurator);
+
+        Vault.VaultConfig memory badSpacing = _cfg(true);
+        badSpacing.poolKey.tickSpacing = 0;
+        bytes32 badSpacingId = PoolId.unwrap(badSpacing.poolKey.toId());
+        vm.expectRevert(Vault.InvalidConfig.selector);
+        new Vault(TOKEN0, TOKEN1, address(oracle), 3600, "V", "V", badSpacingId, h, badSpacing);
     }
 
     // ------------------------------------------------------------ deposits
@@ -119,6 +130,12 @@ abstract contract VaultTestBase is VaultFixture {
     function test_firstDeposit_tooSmall_reverts() public {
         vm.expectRevert(Vault.DepositTooSmall.selector);
         vault.deposit(1, 1, address(this));
+    }
+
+    function test_secondDeposit_tooSmall_revertsZeroShares() public {
+        _deposit(1000);
+        vm.expectRevert(Vault.ZeroShares.selector);
+        vault.deposit(unit0, 0, address(this));
     }
 
     function test_deposit_slippageProtection() public {
@@ -356,6 +373,13 @@ abstract contract VaultTestBase is VaultFixture {
     }
 
     // ------------------------------------------------------------ hook behaviour on real swaps
+    function test_afterSwap_beforeFirstDeposit_isHarmless() public {
+        // No range is recorded yet, so the edge check must be a no-op rather than flagging a rebalance.
+        _moveTo(_tick() + 10);
+        assertFalse(hook.needsRebalance());
+        assertEq(uint8(hook.mode()), uint8(ADAPTIVE));
+    }
+
     function test_afterSwap_smallMove_countsHealthyBlock() public {
         _deposit(1000);
         vm.roll(block.number + 1);

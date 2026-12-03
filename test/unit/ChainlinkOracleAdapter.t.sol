@@ -3,7 +3,7 @@ pragma solidity ^0.8.26;
 
 import {Test} from "forge-std/Test.sol";
 
-import {ChainlinkOracleAdapter} from "../../src/oracle/OracleAdapter.sol";
+import {ChainlinkOracleAdapter, AggregatorV3Interface} from "../../src/oracle/OracleAdapter.sol";
 import {MockChainlinkFeed} from "../mocks/MockChainlinkFeed.sol";
 
 contract ChainlinkOracleAdapterTest is Test {
@@ -46,5 +46,24 @@ contract ChainlinkOracleAdapterTest is Test {
         feed0.setRound(2, 1);
         ChainlinkOracleAdapter adapter = new ChainlinkOracleAdapter(feed0, feed1, false);
         assertFalse(adapter.getPrice().valid);
+    }
+
+    function test_revertingFeedIsInvalid() public {
+        feed0.setRevert(true);
+        ChainlinkOracleAdapter adapter = new ChainlinkOracleAdapter(feed0, feed1, false);
+        assertFalse(adapter.getPrice().valid);
+        assertEq(adapter.getPrice().priceX18, 0);
+        assertEq(adapter.getPrice().updatedAt, 0);
+    }
+
+    function test_constructor_rejectsZeroFeed() public {
+        vm.expectRevert(abi.encodeWithSelector(ChainlinkOracleAdapter.InvalidFeed.selector, address(0)));
+        new ChainlinkOracleAdapter(AggregatorV3Interface(address(0)), feed1, false);
+    }
+
+    function test_constructor_rejectsUnsupportedDecimals() public {
+        feed0.setDecimals(37);
+        vm.expectRevert(abi.encodeWithSelector(ChainlinkOracleAdapter.UnsupportedDecimals.selector, uint8(37)));
+        new ChainlinkOracleAdapter(feed0, feed1, false);
     }
 }

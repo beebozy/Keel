@@ -10,6 +10,7 @@ contract MockChainlinkFeed is AggregatorV3Interface {
     uint256 public feedUpdatedAt;
     uint80 public feedRoundId = 1;
     uint80 public feedAnsweredInRound = 1;
+    bool public feedRevert;
 
     constructor(uint8 decimals_, int256 answer_, uint256 updatedAt_) {
         feedDecimals = decimals_;
@@ -27,6 +28,7 @@ contract MockChainlinkFeed is AggregatorV3Interface {
         override
         returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)
     {
+        if (feedRevert) revert("feed down");
         return (feedRoundId, feedAnswer, feedUpdatedAt, feedUpdatedAt, feedAnsweredInRound);
     }
 
@@ -45,5 +47,9 @@ contract MockChainlinkFeed is AggregatorV3Interface {
     function setRound(uint80 roundId_, uint80 answeredInRound_) external {
         feedRoundId = roundId_;
         feedAnsweredInRound = answeredInRound_;
+    }
+
+    function setRevert(bool value) external {
+        feedRevert = value;
     }
 }

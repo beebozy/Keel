@@ -131,6 +131,56 @@ contract GuardHookModesTest is Test {
         hook.setVault(address(0x1234));
     }
 
+    // ------------------------------------------------------------ constructor guards
+    function _freshHookAddress() internal pure returns (address) {
+        return address(
+            uint160(Hooks.AFTER_INITIALIZE_FLAG | Hooks.BEFORE_ADD_LIQUIDITY_FLAG | Hooks.AFTER_SWAP_FLAG)
+                ^ (0x5555 << 144)
+        );
+    }
+
+    function test_constructor_rejectsNonContractOracle() public {
+        vm.expectRevert(GuardHook.InvalidParams.selector);
+        deployCodeTo(
+            "GuardHook.sol:GuardHook",
+            abi.encode(manager, address(0xdead), address(this), _params(), uint8(18), uint8(18)),
+            _freshHookAddress()
+        );
+    }
+
+    function test_constructor_rejectsUnsupportedDecimals() public {
+        vm.expectRevert(GuardHook.InvalidParams.selector);
+        deployCodeTo(
+            "GuardHook.sol:GuardHook",
+            abi.encode(manager, oracle, address(this), _params(), uint8(37), uint8(18)),
+            _freshHookAddress()
+        );
+    }
+
+    function test_views_revertBeforePoolInitialized() public {
+        deployCodeTo(
+            "GuardHook.sol:GuardHook",
+            abi.encode(manager, oracle, address(this), _params(), uint8(18), uint8(18)),
+            _freshHookAddress()
+        );
+        GuardHook fresh = GuardHook(_freshHookAddress());
+
+        vm.expectRevert(GuardHook.PoolNotSet.selector);
+        fresh.oracleReason();
+        vm.expectRevert(GuardHook.PoolNotSet.selector);
+        fresh.validatedOraclePrice();
+        vm.expectRevert(GuardHook.PoolNotSet.selector);
+        fresh.evaluate();
+    }
+
+    function test_afterInitialize_rejectsSecondPool() public {
+        PoolKey memory other = key;
+        other.fee = 500; // different pool id, same hook
+        // The PoolManager wraps the hook revert, so assert that the call fails without pinning the wrapper.
+        vm.expectRevert();
+        manager.initialize(other, SQRT_PRICE_1_1);
+    }
+
     // ------------------------------------------------------------ oracle health
     function test_evaluate_healthy_staysAdaptive() public {
         hook.evaluate();
@@ -351,6 +401,44 @@ contract GuardHookModesTest is Test {
         vm.prank(address(vaultView));
         vm.expectRevert(GuardHook.InvalidParams.selector);
         hook.setHealthParams(p);
+    }
+
+    function test_setHealthParams_updatesAndEmits() public {
+        _link();
+        StrategyTypes.HealthParams memory p = _params();
+        p.maxDrawdownBps = 600;
+
+        vm.expectEmit(false, false, false, true, address(hook));
+        emit IGuardHook.HealthParamsUpdated();
+        vm.prank(address(vaultView));
+        hook.setHealthParams(p);
+
+        assertEq(hook.maxDrawdownBps(), 600);
+    }
+
+    // ------------------------------------------------------------ remaining mode transitions
+    function test_static_drawdownStepsToExit() public {
+        _link();
+        vm.prank(address(vaultView));
+        hook.curatorStepDown(STATIC);
+        vm.prank(address(vaultView));
+        hook.reportDrawdownBreach();
+
+        assertEq(uint8(hook.mode()), uint8(EXIT));
+        assertEq(hook.lastReason(), Reasons.DRAWDOWN);
+    }
+
+    function test_stepUp_fromStatic_goesToRuleBased() public {
+        _link();
+        vm.prank(address(vaultView));
+        hook.curatorStepDown(STATIC);
+
+        _buildStreak(3);
+        vm.warp(block.timestamp + 601);
+        hook.tryStepUp();
+
+        assertEq(uint8(hook.mode()), uint8(RULE_BASED));
+        assertEq(hook.lastReason(), Reasons.STEP_UP);
     }
 
     // ------------------------------------------------------------ rebalance bookkeeping

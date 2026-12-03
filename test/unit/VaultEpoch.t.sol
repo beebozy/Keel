@@ -121,7 +121,10 @@ abstract contract VaultEpochTestBase is VaultFixture {
         assertEq(hook.lastReason(), Reasons.DRAWDOWN);
 
         // the new price is the new watermark; a second healthy epoch does not step down again
-        _closeAfterInterval();
+        vm.warp(block.timestamp + vault.epochInterval());
+        _syncOracle(); // keep the mock feed fresh so this epoch stays oracle-valued
+        vault.closeEpoch();
+        assertTrue(vault.getEpoch(2).oracleValued);
         assertEq(uint8(hook.mode()), uint8(RULE_BASED));
         assertEq(vault.getEpoch(2).drawdownBps, 0);
     }

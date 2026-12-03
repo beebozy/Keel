@@ -5,6 +5,7 @@ import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 
 import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
 import {IUnlockCallback} from "@uniswap/v4-core/src/interfaces/callback/IUnlockCallback.sol";
@@ -334,7 +335,7 @@ contract Vault is ERC20, ReentrancyGuard, IVault, IVaultView, IUnlockCallback {
         if (tick >= tickLower && tick < tickUpper) return _skip(Reasons.NOT_NEEDED); // still earning fees
 
         // every candidate range must sit inside the usable ticks
-        int24 margin = int24(rangeWidthTicks) + 2 * key.tickSpacing;
+        int256 margin = SafeCast.toInt256(rangeWidthTicks) + 2 * key.tickSpacing;
         if (tick < TickMath.MIN_TICK + margin || tick > TickMath.MAX_TICK - margin) {
             return _skip(Reasons.OUT_OF_BOUNDS);
         }
@@ -621,13 +622,13 @@ contract Vault is ERC20, ReentrancyGuard, IVault, IVaultView, IUnlockCallback {
         int128 a0 = delta.amount0();
         int128 a1 = delta.amount1();
         if (a0 > 0) {
-            uint256 f0 = uint256(uint128(a0));
+            uint256 f0 = SafeCast.toUint256(a0);
             poolManager.take(key.currency0, address(this), f0);
             idle0 += f0;
             feesAccrued0 += f0;
         }
         if (a1 > 0) {
-            uint256 f1 = uint256(uint128(a1));
+            uint256 f1 = SafeCast.toUint256(a1);
             poolManager.take(key.currency1, address(this), f1);
             idle1 += f1;
             feesAccrued1 += f1;
@@ -652,20 +653,20 @@ contract Vault is ERC20, ReentrancyGuard, IVault, IVaultView, IUnlockCallback {
         int128 a0 = delta.amount0();
         int128 a1 = delta.amount1();
         if (a0 < 0) {
-            uint256 o0 = uint256(uint128(-a0));
+            uint256 o0 = SafeCast.toUint256(-a0);
             idle0 -= o0;
             _pay(key.currency0, token0, o0);
         } else if (a0 > 0) {
-            uint256 t0 = uint256(uint128(a0));
+            uint256 t0 = SafeCast.toUint256(a0);
             poolManager.take(key.currency0, address(this), t0);
             idle0 += t0;
         }
         if (a1 < 0) {
-            uint256 o1 = uint256(uint128(-a1));
+            uint256 o1 = SafeCast.toUint256(-a1);
             idle1 -= o1;
             _pay(key.currency1, token1, o1);
         } else if (a1 > 0) {
-            uint256 t1 = uint256(uint128(a1));
+            uint256 t1 = SafeCast.toUint256(a1);
             poolManager.take(key.currency1, address(this), t1);
             idle1 += t1;
         }
@@ -685,11 +686,11 @@ contract Vault is ERC20, ReentrancyGuard, IVault, IVaultView, IUnlockCallback {
         int128 a0 = delta.amount0();
         int128 a1 = delta.amount1();
         if (a0 > 0) {
-            p0 = uint256(uint128(a0));
+            p0 = SafeCast.toUint256(a0);
             poolManager.take(key.currency0, address(this), p0);
         }
         if (a1 > 0) {
-            p1 = uint256(uint128(a1));
+            p1 = SafeCast.toUint256(a1);
             poolManager.take(key.currency1, address(this), p1);
         }
     }

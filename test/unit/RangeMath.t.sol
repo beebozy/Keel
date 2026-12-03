@@ -5,6 +5,12 @@ import {Test} from "forge-std/Test.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {RangeMath} from "../../src/libraries/RangeMath.sol";
 
+contract RangeMathHarness {
+    function centerRange(int24 tick, int24 spacing, uint24 width) external pure returns (int24, int24) {
+        return RangeMath.centerRange(tick, spacing, width);
+    }
+}
+
 contract RangeMathTest is Test {
     function test_floorToSpacing() public pure {
         assertEq(RangeMath.floorToSpacing(125, 60), 120);
@@ -28,6 +34,36 @@ contract RangeMathTest is Test {
         (int24 lower, int24 upper) = RangeMath.centerRange(TickMath.MAX_TICK - 10, 60, 2400);
         assertEq(upper, TickMath.maxUsableTick(60));
         assertLt(lower, upper);
+    }
+
+    function test_centerRange_clampsToLowerUsableTick() public pure {
+        (int24 lower, int24 upper) = RangeMath.centerRange(TickMath.MIN_TICK + 10, 60, 2400);
+        assertEq(lower, TickMath.minUsableTick(60));
+        assertGt(upper, lower);
+    }
+
+    function test_centerRange_zeroWidthReverts() public {
+        RangeMathHarness h = new RangeMathHarness();
+        vm.expectRevert(RangeMath.InvalidRange.selector);
+        h.centerRange(0, 60, 0);
+    }
+
+    function test_liquidity_acceptsReversedBounds() public pure {
+        uint160 sqrtA = TickMath.getSqrtPriceAtTick(-1200);
+        uint160 sqrtB = TickMath.getSqrtPriceAtTick(1200);
+        uint160 sqrtP = TickMath.getSqrtPriceAtTick(0);
+
+        assertEq(RangeMath.liquidityForAmount0(sqrtB, sqrtA, 1e18), RangeMath.liquidityForAmount0(sqrtA, sqrtB, 1e18));
+        assertEq(RangeMath.liquidityForAmount1(sqrtB, sqrtA, 1e18), RangeMath.liquidityForAmount1(sqrtA, sqrtB, 1e18));
+        assertEq(
+            RangeMath.liquidityForAmounts(sqrtP, sqrtB, sqrtA, 1e18, 1e18),
+            RangeMath.liquidityForAmounts(sqrtP, sqrtA, sqrtB, 1e18, 1e18)
+        );
+
+        (uint256 a0, uint256 a1) = RangeMath.amountsForLiquidity(sqrtP, sqrtB, sqrtA, 1e18, false);
+        (uint256 b0, uint256 b1) = RangeMath.amountsForLiquidity(sqrtP, sqrtA, sqrtB, 1e18, false);
+        assertEq(a0, b0);
+        assertEq(a1, b1);
     }
 
     function testFuzz_centerRange_containsTickAndAligned(int24 tickIn) public pure {
