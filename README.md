@@ -284,4 +284,4 @@ Contributions, feedback, and technical discussions are welcome.
 
 ## License
 
-This project is currently under development. License details should be added here once the repository's license has been selected.
+Keel is open-source software licensed under the [MIT License](LICENSE).
